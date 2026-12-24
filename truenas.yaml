@@ -1,0 +1,20 @@
+# Zweitalbum: sichert Immich nach Google Drive
+# TrueNAS: Apps > Discover Apps > drei Punkte neben "Custom App" > Install via YAML
+# Unverändert einfügen, danach http://TRUENAS-IP:30490 öffnen und dort alles einrichten.
+x-portals:
+  - {name: Web UI, scheme: http, host: 0.0.0.0, port: 30490, path: /}
+services:
+  zweitalbum:
+    image: ghcr.io/dennis1402/zweitalbum:1
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:size=64m,noexec,nosuid"]
+    cap_drop: [ALL]
+    cap_add: [DAC_READ_SEARCH]  # darf Dateien lesen, nicht ändern
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 100
+    ports: ["30490:8090"]
+    volumes: ["data:/data", "/mnt:/host:ro"]  # ro: nur lesend
+volumes:
+  data:

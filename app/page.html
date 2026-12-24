@@ -1,0 +1,123 @@
+<!doctype html><html lang="de"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zweitalbum</title><style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1a1b26;--dim:#5b5d6b;--card:#f4f4f8;--line:#c9cad6;--p:#4250af;--on:#fff;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#0a0a0a;--fg:#e8e8ea;--dim:#a5a6b1;--card:#1c1c1f;--line:#4a4b55;--p:#adcbfa;--on:#0a0a0a;--bad:#ffb4ab}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 Overpass,system-ui,sans-serif;max-width:42rem;margin:auto;padding:1rem}
+h1{font-size:1.5rem;margin:.5rem 0 0}#sub{margin:0 0 1rem}h2{font-size:1.1rem;margin:0 0 .5rem}p{margin:.5rem 0}
+section{background:var(--card);border-radius:1.25rem;padding:1.25rem;margin:0 0 1rem;overflow-wrap:anywhere}
+label{display:block;margin:.9rem 0 0}label.c{display:flex;gap:.6rem;align-items:flex-start}label.c input{margin-top:.3rem}
+a{color:var(--p)}small,.dim{color:var(--dim)}ol{margin:.5rem 0;padding-left:1.4rem}li{margin:.4rem 0}
+select,input:not([type=checkbox]){display:block;width:100%;margin-top:.25rem;font:inherit;padding:.55rem .7rem;border:1px solid var(--line);border-radius:.6rem;background:var(--bg);color:var(--fg)}
+button{background:var(--p);color:var(--on);border:1px solid var(--p);border-radius:2rem;padding:.6rem 1.2rem;font:inherit;margin:0 .5rem .5rem 0;cursor:pointer}
+button.q{background:none;color:var(--p)}button:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+progress{width:100%;height:.8rem;accent-color:var(--p)}
+.big{font-size:2.2rem;font-weight:600;line-height:1.2}.bad{color:var(--bad)}
+dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:.35rem 1rem;margin:.75rem 0 0}dt{color:var(--dim)}dd{margin:0;text-align:right}
+</style><h1>Zweitalbum</h1><p class="dim" id="sub">Sichert deine Immich-Fotos und -Videos in Google Drive</p>
+<section id="locked" hidden><p class="bad" id="why"></p></section>
+<form id="login" hidden><section><label>Passwort<input id="lpw" type="password" autocomplete="current-password" required></label></section>
+<button>Anmelden</button><p id="lmsg" class="bad" role="alert"></p></form>
+
+<form id="setup" hidden autocomplete="off">
+<section><h2>Immich</h2>
+<label>Immich-Ordner<select id="source"></select></label>
+<p id="wait" class="dim" hidden>Hier gibt es noch kein Datenbank-Backup. Du kannst trotzdem alles einrichten: Die Sicherung startet, sobald Immich sein erstes Backup macht, normalerweise nachts um 2 Uhr.</p>
+<p id="none" class="bad" hidden></p>
+<details id="hand"><summary>Ordner selbst eintragen</summary><label>Pfad des Immich-Datenordners<input id="path" placeholder="/mnt/tank/immich/data"><small>In TrueNAS unter Apps, Immich, Edit, Storage Configuration. Es ist der Ordner, in dem „upload“ und „library“ liegen.</small></label>
+<p class="bad" id="perr" role="alert"></p><button type="button" class="q" id="check">Prüfen</button><button type="button" class="q" id="again">Erneut suchen</button></details></section>
+<section><h2>Ablage in Google Drive</h2>
+<label>Ordner<select id="preset"></select></label>
+<label id="own">Eigene Vorlage<input id="layout"><small>Mögliche Platzhalter: {typ} {jahr} {monat} {monatsname} {tag} {benutzer}</small></label>
+<label class="c"><input id="prefix" type="checkbox"><span>Aufnahmedatum vor den Dateinamen setzen</span></label>
+<label class="c"><input id="dbcopy" type="checkbox"><span>Datenbank mitsichern<br><small>Nur damit lassen sich Alben, Personen und Benutzer wiederherstellen. Sie enthält auch Kontodaten wie E-Mail-Adressen und Passwort-Hashes.</small></span></label>
+<p class="dim" id="example"></p></section>
+<section><h2>Google-Zugang</h2>
+<details id="how"><summary>So bekommst du die Zugangsdaten (einmalig, kostenlos)</summary><ol>
+<li><a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noopener">Google Drive API öffnen</a>, ein Projekt anlegen und die API aktivieren.</li>
+<li><a href="https://console.cloud.google.com/auth/branding" target="_blank" rel="noopener">Branding öffnen</a>: App-Namen, E-Mail, autorisierte Domain, Startseite und Datenschutz-Link eintragen, „Extern“ wählen. Welche Adressen das sind, steht in der <a href="https://github.com/Dennis1402/Zweitalbum#google-zugang-einmalig-kostenlos" target="_blank" rel="noopener">Anleitung auf GitHub</a>.</li>
+<li><a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener">Zielgruppe öffnen</a> und „App veröffentlichen“ wählen. Sonst läuft die Anmeldung nach 7 Tagen ab.</li>
+<li><a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Clients öffnen</a>, einen Client vom Typ „TVs and Limited Input devices“ erstellen und die JSON-Datei herunterladen.</li></ol></details>
+<label>JSON-Datei von Google auswählen<input id="json" type="file" accept=".json,application/json"></label>
+<label>oder Client-ID eintragen<input id="cid"></label>
+<label>und Client-Schlüssel<input id="secret" type="password" autocomplete="off"></label></section>
+<section><h2>Schutz dieser Seite</h2>
+<label><span id="pwl">Passwort festlegen</span><input id="password" type="password" autocomplete="new-password"><small>Mindestens 10 Zeichen</small></label></section>
+<button id="save">Speichern und starten</button><button type="button" class="q" id="cancel">Abbrechen</button><button type="button" class="q" id="unlink">Google-Konto trennen</button>
+<p id="msg" class="bad" role="alert"></p></form>
+
+<div id="main" hidden>
+<section id="notice" hidden><p class="bad">Das Google-Konto ist hier getrennt, aber Google hat den Widerruf nicht bestätigt.</p><p>Entferne den Zugriff bitte selbst in deinem Google-Konto unter <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener">Verbindungen zu Drittanbieter-Apps</a>.</p><button class="q" id="ack">Erledigt</button></section>
+<section id="code" hidden><h2>Mit Google verbinden</h2><p>Öffne <a id="link" target="_blank" rel="noopener"></a> und gib diesen Code ein:</p><p class="big" id="usercode"></p><p class="dim">Diese Seite geht danach von selbst weiter.</p></section>
+<section id="off" hidden><p>Noch nicht mit Google verbunden.</p><button id="connect">Mit Google verbinden</button></section>
+<section><div class="big" id="pc"></div><progress id="bar" max="100" value="0" aria-label="Fortschritt"></progress>
+<p id="now"></p><p id="problem" class="bad" role="status"></p><dl id="facts"></dl></section>
+<button id="toggle">Pausieren</button><button class="q" id="sync">Jetzt synchronisieren</button><button class="q" id="settings">Einstellungen</button><button class="q" id="logout">Abmelden</button>
+<section id="failed" hidden><h2 id="fh"></h2><p class="dim">Diese Dateien werden automatisch erneut versucht.</p><div id="errors"></div></section></div>
+<script>
+const X={headers:{'X-App':'1'}},el=i=>document.getElementById(i),num=n=>n.toLocaleString('de-DE'),when=t=>t?new Date(t*1000).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}):'noch nie';
+const gb=n=>num(Math.round(n/1e8)/10)+' GB';
+let editing=false,cfg={},configured=false;
+const L=[['{typ}/{jahr}/{monat}-{monatsname}','Fotos und Videos, Jahr, Monat'],['{jahr}/{monat}-{monatsname}','Jahr, Monat (Fotos und Videos zusammen)'],['{typ}/{jahr}','Fotos und Videos, Jahr'],['{typ}/{jahr}/{monat}-{monatsname}/{tag}','Fotos und Videos, Jahr, Monat, Tag'],['{benutzer}/{typ}/{jahr}/{monat}-{monatsname}','Benutzer, Fotos und Videos, Jahr, Monat'],['{jahr}-{monat}','Ein Ordner je Monat'],['','Eigene Vorlage']];
+function show(id){for(const x of ['login','setup','main','locked'])el(x).hidden=x!==id}
+async function post(a,b){try{const r=await fetch('api/'+a,{method:'POST',headers:{'X-App':'1'},body:JSON.stringify(b||{})});
+return r.ok?'':(await r.json()).error}catch(e){return 'Die App antwortet nicht.'}}
+function preview(){const p=el('preset').value;el('own').hidden=!!p;if(p)el('layout').value=p;
+const v={typ:'Fotos',jahr:'2026',monat:'03',monatsname:'März',tag:'05',benutzer:'Anna'};
+el('example').textContent='Beispiel: Immich Backup/'+el('layout').value.replace(/\{(\w+)\}/g,(a,k)=>v[k]||a)+'/'+(el('prefix').checked?'2026-03-05_14-30-00_':'')+'IMG_1234.jpg'}
+el('preset').onchange=el('layout').oninput=el('prefix').onchange=preview;
+async function search(){el('none').hidden=el('wait').hidden=true;el('save').disabled=true;el('source').disabled=true;el('source').replaceChildren(new Option('Immich wird gesucht …',''));
+let d={folders:[]};try{const r=await fetch('api/folders',X);if(r.ok)d=await r.json()}catch(e){}
+fill(d.folders);if(!d.folders.length){el('hand').open=true;el('none').hidden=false;
+el('none').textContent='Immich wurde nicht gefunden. Durchsucht: '+num(d.seen||0)+' Ordner in '+((d.pools||[]).join(', ')||'keinem Pool')+(d.denied?', davon '+num(d.denied)+' ohne Leserecht':'')+(d.timeout?'. Die Suche wurde nach einer Minute beendet':'')+'.'}}
+let folders=[];
+function fill(list){folders=list=[...list];if(cfg.source&&configured&&!list.some(x=>x.path===cfg.source))list.unshift({path:cfg.source,backup:1,own:1});
+el('source').replaceChildren(...list.map(x=>new Option(x.path+(x.own?'':x.backup?' (Backup vom '+new Date(x.backup*1000).toLocaleDateString('de-DE')+')':' (noch kein Backup)'),x.path)));
+if(configured)el('source').value=cfg.source;if(!list.length)el('source').replaceChildren(new Option('Nichts gefunden',''));
+el('source').disabled=el('save').disabled=!list.length;hint()}
+function hint(){const x=folders.find(x=>x.path===el('source').value);el('wait').hidden=!x||!!x.backup}
+el('source').onchange=hint;
+el('check').onclick=async()=>{el('perr').textContent='';try{const r=await fetch('api/folder',{method:'POST',headers:{'X-App':'1'},body:JSON.stringify({path:el('path').value})}),d=await r.json();
+if(!r.ok){el('perr').textContent=d.error;return}fill(d.folders);el('source').value=d.folders[0].path;hint();el('none').hidden=true;el('hand').open=false}catch(e){el('perr').textContent='Die App antwortet nicht.'}};
+el('again').onclick=search;
+function openSetup(){editing=true;show('setup');el('msg').textContent='';el('json').value=el('secret').value=el('password').value='';
+el('preset').replaceChildren(...L.map(([v,t])=>new Option(t,v)));
+const l=cfg.layout||L[0][0];el('preset').value=L.some(x=>x[0]===l)?l:'';el('layout').value=l;
+el('cid').value=cfg.cid||'';el('prefix').checked=!!cfg.prefix;el('dbcopy').checked=!!cfg.dbcopy;
+el('how').open=!configured;el('secret').placeholder=configured?'unverändert':'';el('password').placeholder=configured?'unverändert':'';
+el('pwl').textContent=configured?'Neues Passwort':'Passwort festlegen';el('save').textContent=configured?'Speichern':'Speichern und starten';
+el('cancel').hidden=!configured;preview();search()}
+el('json').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text()),c=j.installed||j.web||j;
+if(!c.client_id||!c.client_secret)throw 0;el('cid').value=c.client_id;el('secret').value=c.client_secret;el('msg').textContent=''}catch(x){el('msg').textContent='Diese Datei enthält keine Google-Zugangsdaten.'}};
+el('setup').onsubmit=async e=>{e.preventDefault();const b={prefix:el('prefix').checked,dbcopy:el('dbcopy').checked};
+for(const k of ['password','source','layout','cid','secret'])b[k]=el(k).value;
+el('save').disabled=true;const err=await post('setup',b);el('save').disabled=false;el('msg').textContent=err;if(err)return;
+editing=false;await act('connect')};
+el('login').onsubmit=async e=>{e.preventDefault();const err=await post('login',{password:el('lpw').value});el('lmsg').textContent=err;if(!err){el('lpw').value='';load()}};
+el('cancel').onclick=()=>{editing=false;load()};
+el('unlink').onclick=async()=>{await post('disconnect');editing=false;load()};
+let actErr='';
+async function act(a){actErr=await post(a);await load()}
+for(const a of ['connect','toggle','sync','ack','logout'])el(a).onclick=()=>act(a);
+el('settings').onclick=openSetup;
+async function load(){if(editing)return;let r,d;try{r=await fetch('api/status',X);d=await r.json()}catch(e){el('problem').textContent='Die App antwortet nicht.';return}
+if(editing)return;if(r.status===401)return show('login');if(r.status===403){el('why').textContent=d.error;return show('locked')}
+cfg=d.cfg;configured=d.configured;el('unlink').hidden=!d.connected;if(!configured)return openSetup();show('main');
+el('code').hidden=!d.login;if(d.login){el('link').href=el('link').textContent=d.login.url;el('usercode').textContent=d.login.code}
+el('notice').hidden=!d.notice;el('off').hidden=d.connected||!!d.login;
+const pc=d.total?Math.floor(d.done/d.total*100):0;el('bar').value=pc;el('pc').textContent=pc+' %';
+el('now').textContent=!d.connected?'':d.paused?'Pausiert':d.current?d.current+(d.speed?' ('+num(Math.round(d.speed/1e5)/10)+' MB/s)':''):d.total&&d.done===d.total&&!d.moving?'Alles ist gesichert.':'Wartet';
+el('problem').textContent=actErr||d.problem||(d.stale?'Immich hat seit mehr als 3 Tagen kein Datenbank-Backup erstellt. Neue Fotos werden deshalb nicht erkannt.':'');
+const f=[['Gesichert',num(d.done)+' von '+num(d.total)],['Ausstehend',num(d.total-d.done)],['Bestand',num(d.photos)+' Fotos, '+num(d.videos)+' Videos'],['Letzter Upload',when(d.last)],['Stand der Dateiliste',when(d.dump)]];
+if(d.skipped)f.splice(2,0,['Übersprungen (im Foto enthalten)',num(d.skipped)]);
+if(d.moving)f.push(['Werden umsortiert',num(d.moving)]);
+if(d.cfg.dbcopy)f.push(['Datenbank gesichert',when(d.dbcopy)]);
+if(d.connected&&d.email)f.push(['Google-Konto',d.email]);
+if(d.quota&&d.quota.limit)f.push(['Google-Speicher',gb(+d.quota.usage)+' von '+gb(+d.quota.limit)+' belegt']);
+el('facts').replaceChildren(...f.flatMap(([a,b])=>[Object.assign(document.createElement('dt'),{textContent:a}),Object.assign(document.createElement('dd'),{textContent:b})]));
+el('toggle').textContent=d.paused?'Fortsetzen':'Pausieren';
+el('failed').hidden=!d.errors.length;el('fh').textContent=num(d.errors.length<50?d.errors.length:d.failed)+' fehlgeschlagen';
+el('errors').replaceChildren(...d.errors.map(x=>Object.assign(document.createElement('p'),{textContent:x[0]+': '+x[1]})))}
+load();setInterval(load,3000)</script></html>

@@ -1,0 +1,77 @@
+# Baut das Image, prüft es und veröffentlicht es nur, wenn alle Prüfungen bestehen.
+# Verwendet bewusst keine fremden Actions.
+name: Image
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"  # wöchentlich, damit Sicherheitsupdates von Debian ankommen
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: image-${{ github.ref }}
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/dennis1402/zweitalbum
+    steps:
+      - name: Code holen
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - name: Image bauen
+        run: docker build --pull --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE:1" .
+      - name: Tests im Image, ohne Internet
+        run: >-
+          docker run --rm --network none --entrypoint python3 -e APP=/app/zweitalbum.py
+          -v "$PWD/tests:/tests:ro" "$IMAGE:1" -B /tests/test_app.py
+      - name: TrueNAS-YAML starten
+        run: |
+          sudo mkdir -p /mnt/pool
+          sudo mount -t tmpfs tmpfs /mnt/pool
+          sudo mkdir -p /mnt/pool/immich/{upload,library,thumbs,backups}
+          sudo chown -R 568:568 /mnt/pool/immich
+          sudo chmod 700 /mnt/pool/immich
+          docker compose -f truenas.yaml up -d --wait --pull never
+          curl -fsS -H "X-App: 1" http://127.0.0.1:30490/api/folders | tee /dev/stderr | grep -q '"/mnt/pool/immich"'
+      - name: Schreibschutz prüfen
+        run: |
+          app() { docker compose -f truenas.yaml exec -T zweitalbum "$@"; }
+          app touch /data/test
+          for place in /host/test /host/pool/test /host/pool/immich/test /app/test /etc/test; do
+            if app touch "$place"; then echo "::error::$place ist beschreibbar"; exit 1; fi
+          done
+      - name: Oberfläche im Browser öffnen
+        run: |
+          google-chrome --headless=new --no-sandbox --virtual-time-budget=8000 --dump-dom \
+            http://127.0.0.1:30490/ > page.html
+          grep '<form id="setup"' page.html
+          ! grep -q '<form id="setup"[^>]* hidden' page.html
+      - name: Protokoll
+        if: always()
+        run: docker compose -f truenas.yaml logs --no-color; docker compose -f truenas.yaml down -v
+      - name: Veröffentlichen
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^VERSION = "\([0-9.]*\)"$/\1/p' app/zweitalbum.py)
+          test -n "$version"
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for tag in 1 "$version" latest; do
+            docker tag "$IMAGE:1" "$IMAGE:$tag"
+            docker push -q "$IMAGE:$tag"
+          done
+          docker logout ghcr.io
+      - name: Abruf ohne Anmeldung prüfen
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          docker image rm -f "$IMAGE:1" "$IMAGE:latest" > /dev/null
+          docker pull -q "$IMAGE:1" || { echo "::error::Das Image ist noch privat. Unter Packages > zweitalbum > Package settings auf Public stellen."; exit 1; }

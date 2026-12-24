@@ -1,0 +1,9 @@
+# Niemals Zugangsdaten oder Sicherungsstand hochladen
+client_secret*.json
+credentials*.json
+.env
+data/
+*.db
+*.db-*
+*.sql.gz
+__pycache__/
