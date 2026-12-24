@@ -23,7 +23,7 @@ Zweitalbum läuft als App auf TrueNAS, liest die Originale direkt vom Datenträg
 
 **Bereits eine frühere Version installiert?** Bei der App auf **Edit** gehen und den ganzen Inhalt durch `truenas.yaml` ersetzen. Einstellungen, Google-Anmeldung und Sicherungsstand bleiben erhalten.
 
-**Updates** zeigt TrueNAS bei der App an.
+**Updates:** App stoppen und wieder starten, dabei wird die neueste Version geholt. TrueNAS zeigt Updates auch von selbst an, sucht aber nur einmal am Tag danach.
 
 ## Google-Zugang (einmalig, kostenlos)
 
