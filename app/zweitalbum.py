@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 import requests
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 HOST = os.environ.get("HOST_DIR", "/host")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8090"))
@@ -646,15 +646,19 @@ def save(c):
         put(k, v)
     return bool(pw)
 
-with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "page.html"), encoding="utf-8") as page_file:
-    PAGE = page_file.read()
+def bundled(name):
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), "rb") as f:
+        return f.read()
+
+PAGE = bundled("page.html").decode()
+ICONS = {"/icon.svg": ("image/svg+xml", bundled("icon.svg")), "/icon.png": ("image/png", bundled("icon.png"))}
 
 def inline(tag):
     """Prüfsumme des eingebetteten Skripts oder Stils: Der Browser führt nur genau diesen Inhalt aus."""
     text = re.search(f"<{tag}>(.*?)</{tag}>", PAGE, re.S)[1]
     return "'sha256-" + base64.b64encode(hashlib.sha256(text.encode()).digest()).decode() + "'"
 
-CSP = (f"default-src 'none'; script-src {inline('script')}; style-src {inline('style')}; connect-src 'self';"
+CSP = (f"default-src 'none'; script-src {inline('script')}; style-src {inline('style')}; connect-src 'self'; img-src 'self';"
        " base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 STARTED = time.monotonic()
 
@@ -691,10 +695,10 @@ class Web(BaseHTTPRequestHandler):
 
     def log_message(self, *a): pass
 
-    def reply(self, code, data, kind="application/json", cookie=None):
-        body = (data if isinstance(data, str) else json.dumps(data)).encode()
+    def reply(self, code, data, kind="application/json; charset=utf-8", cookie=None):
+        body = data if isinstance(data, bytes) else (data if isinstance(data, str) else json.dumps(data)).encode()
         self.send_response(code)
-        for k, v in (("Content-Type", kind + "; charset=utf-8"), ("Content-Length", str(len(body))),
+        for k, v in (("Content-Type", kind), ("Content-Length", str(len(body))),
                      ("Cache-Control", "no-store"), ("X-Frame-Options", "DENY"), ("X-Content-Type-Options", "nosniff"),
                      ("Referrer-Policy", "no-referrer"), ("Content-Security-Policy", CSP)):
             self.send_header(k, v)
@@ -732,7 +736,9 @@ class Web(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/":
-            return self.reply(200, PAGE, "text/html")
+            return self.reply(200, PAGE, "text/html; charset=utf-8")
+        if self.path in ICONS:
+            return self.reply(200, ICONS[self.path][1], ICONS[self.path][0])
         if not self.path.startswith("/api/"):
             return self.reply(404, {"error": "Nicht gefunden"})
         if self.headers.get("X-App") != "1":  # Schutz vor fremden Webseiten

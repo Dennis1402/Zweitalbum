@@ -161,6 +161,8 @@ try:
     page = requests.get(URL, timeout=5)
     assert "default-src 'none'" in page.headers["Content-Security-Policy"] and page.headers["X-Frame-Options"] == "DENY"
     assert "Python" not in page.headers["Server"]
+    for icon, start_bytes in (("icon.svg", b"<svg"), ("icon.png", b"\x89PNG")):
+        assert requests.get(URL + icon, timeout=5).content.startswith(start_bytes)
     assert requests.get(URL + "api/folders", timeout=5).status_code == 403
     assert raw({"method": "GET", "path": "/api/status", "Host": "boese.example:8090", "X-App": "1"}) == 403
     assert raw({"method": "GET", "path": "/api/status", "Host": "192.168.1.5:30490", "X-App": "1"}) == 200

@@ -1,3 +1,5 @@
+<img src="app/icon.svg" width="96" alt="">
+
 # Zweitalbum
 
 Sichert alle Fotos und Videos aus [Immich](https://immich.app) fortlaufend in Google Drive, sortiert nach Aufnahmedatum:
@@ -10,7 +12,7 @@ Immich Backup/
 
 Zweitalbum läuft als App auf TrueNAS, liest die Originale direkt vom Datenträger und verändert sie nie. Weitere Ablageformate sind auswählbar.
 
-<img src="docs/status.png" width="320" alt="Statusseite mit Fortschritt, Zahl der gesicherten Dateien und Google-Speicher">
+<img src="docs/status.png" width="320" alt="Statusseite: 63 Prozent gesichert, dargestellt als Fotoalbum, dessen Seiten sich mit Bildern füllen">
 
 ## Installieren
 
@@ -33,6 +35,7 @@ Zweitalbum läuft als App auf TrueNAS, liest die Originale direkt vom Datenträg
    |---|---|
    | App-Name | Zweitalbum |
    | Support-E-Mail, Entwicklerkontakt | deine E-Mail-Adresse |
+   | Logo | leer lassen, sonst verlangt Google eine Prüfung |
    | Autorisierte Domain (zuerst) | `dennis1402.github.io` |
    | Startseite | `https://dennis1402.github.io/Zweitalbum/` |
    | Datenschutzerklärung | `https://dennis1402.github.io/Zweitalbum/datenschutz.html` |
