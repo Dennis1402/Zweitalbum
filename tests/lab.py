@@ -28,6 +28,7 @@ CID = "good.apps.googleusercontent.com"
 COLS = ["id", "ownerId", "type", "originalPath", "fileCreatedAt", "localDateTime", "deletedAt", "originalFileName",
         "libraryId", "isExternal", "visibility", "checksum", "fileModifiedAt"]
 output = open("app.log", "wb")
+ORIGINAL = requests.Session.request
 
 
 class Browser(requests.Session):
