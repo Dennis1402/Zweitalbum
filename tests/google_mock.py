@@ -3,10 +3,11 @@ import hashlib
 import json
 import re
 import threading
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, parse_qsl, urlparse
 
-guard = threading.RLock()
+guard, broken = threading.RLock(), []
 drive, sessions, log, faults, state = {}, {}, [], {}, {"n": 0, "account": "A", "granted": False, "token_ok": True}
 
 
@@ -83,7 +84,13 @@ class Google(BaseHTTPRequestHandler):
     def handle_any(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         with guard:
-            self.answer(body)
+            try:
+                self.answer(body)
+            except OSError:
+                raise
+            except Exception:  # die App hat sich nicht an die Regeln von Google gehalten
+                broken.append(traceback.format_exc())
+                raise
 
     def answer(self, body):
         url = urlparse(self.path)
@@ -240,7 +247,13 @@ class Google(BaseHTTPRequestHandler):
         self.out(200, result)
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        pass  # abgebrochene Verbindungen gehören zu den Tests, Regelverstöße stehen in broken
+
+
 def serve():
-    server = ThreadingHTTPServer(("127.0.0.1", 9999), Google)
-    server.daemon_threads = True
+    server = Server(("127.0.0.1", 9999), Google)
     threading.Thread(target=server.serve_forever, daemon=True).start()

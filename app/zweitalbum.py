@@ -4,6 +4,7 @@ import base64, glob, gzip, hashlib, heapq, hmac, ipaddress, json, mimetypes, os,
 import socket, sqlite3, stat, sys, threading, time, zlib
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -104,6 +105,19 @@ active, moved = {}, deque(maxlen=5000)  # laufende Uploads und zuletzt übertrag
 def q(sql, *a):
     with lock:
         return db.execute(sql, a).fetchall()
+
+@contextmanager
+def together():
+    """Mehrere Änderungen auf einmal speichern: ganz oder gar nicht."""
+    with lock:
+        db.execute("BEGIN")
+        try:
+            yield
+            db.execute("COMMIT")
+        except BaseException:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
 
 # folder/name: Soll-Ablage, place: tatsächliche Ablage in Drive, gone: in Immich gelöscht
 q("CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY, name TEXT, kind TEXT, folder TEXT, path TEXT, taken TEXT,"
@@ -274,6 +288,37 @@ def forget(aid):
     q("DELETE FROM media WHERE id=? AND gone=1", aid)
     q("UPDATE media SET " + FORGET + " WHERE id=?", aid)
 
+def compare(page, seen, place, started):
+    """Vergleicht eine Seite der Dateiliste von Google mit der eigenen Liste. Gibt zurück, wie viele Kopien verändert sind."""
+    found, altered = {}, 0
+    for f in page:
+        aid = (f.get("appProperties") or {}).get("immichId")
+        if aid:
+            found.setdefault(aid, []).append(f)
+    rows = q("SELECT rowid, id, kind, path, fid, done, md5 FROM media WHERE id IN (" + ",".join("?" * len(found)) + ")",
+             *found)
+    for row, aid, kind, path, fid, done, md5 in rows:
+        for f in found[aid]:
+            if fid == f["id"]:
+                seen[row] = 1
+                if done is None or kind == "DB":
+                    continue
+                if md5 is None:  # vor 1.2.0 gesichert: Inhalt der Kopie merken, Vergleich folgt später
+                    q("UPDATE media SET md5=?, size=? WHERE id=?", f.get("md5Checksum"), f.get("size"), aid)
+                elif f.get("md5Checksum", md5) != md5:  # in Drive verändert: Datei dort bleibt, Original kommt neu dazu
+                    forget(aid)
+                    altered += 1
+            elif fid is None and kind == "DB":
+                q("UPDATE media SET fid=? WHERE id=?", f["id"], aid)
+                fid = f["id"]
+            elif fid is None and same_size(path, f.get("size")):  # Stand verloren: vorhandene Kopie übernehmen
+                fid = f["id"]
+                seen[row] = 1
+                q("UPDATE media SET fid=?, place=?, done=?, md5=?, size=?, checked=NULL, session=NULL, newid=NULL,"
+                  " error=NULL, tries=0 WHERE id=?", fid,
+                  place((f.get("parents") or [""])[0]) + "/" + f["name"], started, f.get("md5Checksum"), f["size"], aid)
+    return altered
+
 def index():
     """Gleicht die eigene Liste mit dem ab, was wirklich in Drive liegt."""
     about = check(http.get(DRIVE + "/about", headers=token(), timeout=60, params={
@@ -295,42 +340,15 @@ def index():
             i = folders[i][1]
         return "/".join(parts)
 
-    with lock:
-        db.execute("BEGIN")
+    with together():
         q("DELETE FROM kv WHERE k LIKE 'f:%'")
         for i in folders:
             put("f:" + place(i), i)
-        db.execute("COMMIT")
     top = q("SELECT MAX(rowid) FROM media")[0][0] or 0
     seen, altered = bytearray(top + 1), 0
     for page in pages(f"mimeType!='{FOLDER}'", "id,name,parents,md5Checksum,size,appProperties"):
-        found = {}
-        for f in page:
-            aid = (f.get("appProperties") or {}).get("immichId")
-            if aid:
-                found.setdefault(aid, []).append(f)
-        rows = q("SELECT rowid, id, kind, path, fid, done, md5 FROM media WHERE id IN (" + ",".join("?" * len(found)) + ")",
-                 *found)
-        for row, aid, kind, path, fid, done, md5 in rows:
-            for f in found[aid]:
-                if fid == f["id"]:
-                    seen[row] = 1
-                    if done is None or kind == "DB":
-                        continue
-                    if md5 is None:  # vor 1.2.0 gesichert: Inhalt der Kopie merken, Vergleich folgt später
-                        q("UPDATE media SET md5=?, size=? WHERE id=?", f.get("md5Checksum"), f.get("size"), aid)
-                    elif f.get("md5Checksum", md5) != md5:  # in Drive verändert: Datei dort bleibt, Original kommt neu dazu
-                        forget(aid)
-                        altered += 1
-                elif fid is None and kind == "DB":
-                    q("UPDATE media SET fid=? WHERE id=?", f["id"], aid)
-                    fid = f["id"]
-                elif fid is None and same_size(path, f.get("size")):  # Stand verloren: vorhandene Kopie übernehmen
-                    fid = f["id"]
-                    seen[row] = 1
-                    q("UPDATE media SET fid=?, place=?, done=?, md5=?, size=?, checked=NULL, session=NULL, newid=NULL,"
-                      " error=NULL, tries=0 WHERE id=?", fid,
-                      place((f.get("parents") or [""])[0]) + "/" + f["name"], started, f.get("md5Checksum"), f["size"], aid)
+        with together():
+            altered += compare(page, seen, place, started)
     # In Drive verschwunden: erneut sichern, aber nur, wenn Google das auf Nachfrage bestätigt
     missing, last = [], 0
     while rows := q("SELECT rowid, id, fid FROM media WHERE rowid>? AND rowid<=? AND done<? ORDER BY rowid LIMIT 5000",
@@ -341,29 +359,31 @@ def index():
     gone = [x for x in sample if not info(x[1])]
     if len(missing) > 20:  # Ist nur ein Teil der Stichprobe weg, war die Liste unvollständig: einzeln nachfragen
         gone = missing if len(gone) == len(sample) else [x for x in missing[:1000] if not info(x[1])]
-    for aid, _ in gone:
-        forget(aid)
+    with together():
+        for aid, _ in gone:
+            forget(aid)
     log(f"Abgleich mit Google Drive: {sum(seen)} gefunden, {len(gone)} fehlen, {altered} dort verändert")
 
 # ---------- Immich lesen ----------
 
 PARTS = {"upload", "uploads", "library", "thumbs", "profile", "encoded-video", "video", "backups"}
 
-def made(dump):
-    """Entstehungszeit eines Datenbank-Backups. Der Name zählt mehr als die Dateizeit, die sich beim Kopieren ändert."""
-    changed = os.path.getmtime(dump)
+def named(dump):
+    """Zeit im Dateinamen eines Datenbank-Backups. Anders als die Dateizeit ändert sie sich beim Kopieren nicht."""
     m = re.search(r"backup-(?:(\d{8}T\d{6})|(\d{13}))", os.path.basename(dump))
-    if not m:
-        return changed
     try:
-        named = datetime.strptime(m[1], "%Y%m%dT%H%M%S").timestamp() if m[1] else int(m[2]) / 1000
-    except (ValueError, OverflowError):
-        return changed
-    return changed if abs(changed - named) < 1.5 * DAY else named  # die Zeitzone im Namen ist unbekannt
+        return datetime.strptime(m[1], "%Y%m%dT%H%M%S").timestamp() if m[1] else int(m[2]) / 1000
+    except (TypeError, ValueError, OverflowError):
+        return os.path.getmtime(dump)
+
+def made(dump):
+    """Alter eines Datenbank-Backups. Die Dateizeit ist genauer, weil im Namen die Zeitzone fehlt."""
+    changed = os.path.getmtime(dump)
+    return changed if abs(changed - named(dump)) < 1.5 * DAY else named(dump)
 
 def dumps_in(d):
     """Datenbank-Backups, die direkt in diesem Ordner liegen, das neueste zuletzt."""
-    return sorted(glob.glob(glob.escape(d) + "/immich-db-backup-*.sql.gz"), key=made)
+    return sorted(glob.glob(glob.escape(d) + "/immich-db-backup-*.sql.gz"), key=named)
 
 def same_size(path, size):
     """Schneller Vergleich, bevor eine vorhandene Kopie übernommen wird. Der genaue Vergleich folgt später."""
@@ -654,8 +674,7 @@ def merge(dump, total):
     if same_place and known and get("shrink_ok") != "1" and (not total or lost >= 50 and lost > known * 0.3):
         put("shrink", json.dumps({"known": known, "lost": lost}))
         raise Shrunk(f"Im neuen Immich-Backup fehlen {lost} von {known} Dateien. Die bisherige Liste bleibt vorerst gültig.")
-    db.execute("BEGIN")
-    try:
+    with together():
         q("INSERT INTO media(id,name,kind,folder,path,taken,mark) SELECT id,name,kind,folder,path,taken,mark FROM liste.neu"
           " WHERE true ON CONFLICT(id) DO UPDATE SET"
           " checked=CASE WHEN media.mark<>'' AND media.mark<>excluded.mark THEN -1 ELSE media.checked END,"
@@ -669,10 +688,6 @@ def merge(dump, total):
         q("DELETE FROM kv WHERE k IN ('shrink','shrink_ok','skipped')")
         put("source_used", get("source"))
         keep_database(dump)
-        db.execute("COMMIT")
-    except BaseException:
-        db.execute("ROLLBACK")
-        raise
 
 def keep_database(dump):
     """Merkt das geprüfte Datenbank-Backup zum Hochladen vor: drei Monatsstände, damit ein schlechter nie alle ersetzt."""
@@ -832,6 +847,8 @@ def upload(row):
         raise RuntimeError("Der Zielordner liegt im Papierkorb von Google Drive, neuer Versuch folgt")
     if not there.get("md5Checksum"):
         there = info(there["id"]) or {}
+        if not changed and not there.get("md5Checksum"):
+            raise RuntimeError("Google hat keine Prüfsumme genannt, neuer Versuch folgt")
     if changed or there.get("md5Checksum") != sums.md5.hexdigest():
         if kind == "DB":  # wird an derselben Stelle ersetzt, Drive behält die früheren Fassungen
             q("UPDATE media SET session=NULL WHERE id=?", aid)
@@ -863,7 +880,7 @@ def explain(e):
     if isinstance(e, PermissionError):
         return "Kein Leserecht: " + str(e.filename).replace(HOST, "/mnt", 1)
     if isinstance(e, OSError) and e.errno in (5, 116):
-        return "Lesefehler auf dem Datenträger: " + str(e.filename or "").replace(HOST, "/mnt", 1) + " Prüfe den Pool in TrueNAS."
+        return "Lesefehler auf dem Datenträger. Prüfe den Pool in TrueNAS. " + str(e.filename or "").replace(HOST, "/mnt", 1)
     if isinstance(e, requests.exceptions.SSLError):
         return "Die Verbindung zu Google ist nicht vertrauenswürdig (Zertifikat ungültig). Stimmt die Uhrzeit auf dem TrueNAS?"
     if isinstance(e, (requests.ConnectionError, requests.Timeout)):
@@ -1003,16 +1020,15 @@ def recheck():
 
 def refresh_list(force):
     """Übernimmt neue Datenbank-Backups. Ist eines unbrauchbar, gilt das nächstältere oder die bisherige Liste weiter."""
-    for _ in range(5):
+    while True:
         dump = newest_dump()
         if not force and dump == live.get("read"):
-            return
+            break
         try:
             active[0] = "Dateiliste wird gelesen"
             scan(dump)
         except DumpError as e:
             bad[dump] = (print_of(dump), str(e))
-            put("bad", str(e))
             log("Datenbank-Backup unbrauchbar: " + str(e))
             continue
         except Shrunk as e:
@@ -1021,9 +1037,12 @@ def refresh_list(force):
             active.pop(0, None)
         bad.pop(dump, None)
         live["read"] = dump
-        if not bad.keys() & set(dumps_in(os.path.dirname(dump))[-1:]):
-            q("DELETE FROM kv WHERE k='bad'")
-        return
+        break
+    newest = dumps_in(os.path.dirname(dump))[-1]
+    if newest in bad and newest != dump:
+        put("bad", bad[newest][1])
+    else:
+        q("DELETE FROM kv WHERE k='bad'")
 
 def cycle(pool, seen):
     force = get("rescan") == "1" or time.time() - seen["index"] > DAY
