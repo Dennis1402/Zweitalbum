@@ -16,6 +16,6 @@ services:
     mem_limit: 1g
     pids_limit: 100
     ports: ["30490:8090"]
-    volumes: ["data:/data", "/mnt:/host:ro"]  # ro: nur lesend
+    volumes: ["data:/data", "/mnt:/host:ro"]  # ro: nur lesend. Enger geht es unter „Einstellungen > Dateizugriff einschränken“
 volumes:
   data:

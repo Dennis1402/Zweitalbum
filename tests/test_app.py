@@ -1,137 +1,12 @@
 """Spielt Einrichtung, Sicherung, Störungen und Angriffe durch. Aufruf: python3 tests/test_app.py"""
-import gzip
-import http.client
-import http.server
 import os
-import signal
 import sqlite3
-import subprocess
-import sys
-import tempfile
-import threading
 import time
 
 import google_mock as g
 import requests
+from lab import DAY, URL, asset, backup, blobs, idle, ok, post, raw, rows, setup, start, status, stop, stray, until, uploads, web
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-APP = os.environ.get("APP") or os.path.join(HERE, "..", "app", "zweitalbum.py")
-WORK = tempfile.mkdtemp(prefix="zweitalbum-test-")
-os.chdir(WORK)
-SRC = "mnt/.ix-apps/app_mounts/immich/data"
-URL = "http://127.0.0.1:8090/"
-CID = "good.apps.googleusercontent.com"
-COLS = ["id", "ownerId", "type", "originalPath", "fileCreatedAt", "localDateTime", "deletedAt", "originalFileName",
-        "libraryId", "isExternal", "visibility", "checksum"]
-output = open("app.log", "wb")
-web = requests.Session()
-web.headers["X-App"] = "1"
-rows, blobs = [], {}
-
-
-def asset(i, name, kind, date, path, data=None, owner="u1", deleted="\\N", view="timeline", library="\\N"):
-    rows.append([i, owner, kind, path, "2020-01-01 00:00:00+00", date, deleted, name, library,
-                 "f" if library == "\\N" else "t", view, "\\\\x00"])
-    if data is not None:
-        disk = "mnt" + path[4:] if path.startswith("/mnt/") else SRC + "/" + path.split("/", 2)[2]
-        os.makedirs(os.path.dirname(disk), exist_ok=True)
-        with open(disk, "wb") as f:
-            f.write(data)
-        blobs[i] = (disk, data)
-
-
-def backup(n=[0]):
-    n[0] += 1
-    name = f"{SRC}/backups/immich-db-backup-2026122{n[0]}T020000-v4.0.0-pg14.19.sql.gz"
-    with gzip.open(name, "wt") as f:
-        cols = ", ".join(c if c.islower() else f'"{c}"' for c in COLS)
-        f.write("\\restrict abc\nCOPY public.album (id) FROM stdin;\nq\n\\.\n\nCOPY public.asset (" + cols + ") FROM stdin;\n")
-        f.write("".join("\t".join(r) + "\n" for r in rows))
-        f.write('\\.\n\nCOPY public.asset_file (id) FROM stdin;\nzz\n\\.\n\nCOPY public."user" (id, email, password, name)'
-                " FROM stdin;\nu1\ta@b\tHASH\tAnna\nu2\tb@b\tHASH\tBen/B\n\\.\n")
-    os.utime(name, (time.time() + n[0], time.time() + n[0]))
-
-
-def start(**extra):
-    env = {"PATH": os.environ["PATH"], "APP": APP, "HOST_DIR": WORK + "/mnt", "DATA_DIR": WORK + "/data", **extra}
-    p = subprocess.Popen([sys.executable, os.path.join(HERE, "start_app.py")], env=env, stdout=output, stderr=output)
-    for _ in range(100):
-        try:
-            requests.get(URL, timeout=5)
-            return p
-        except requests.ConnectionError:
-            time.sleep(.1)
-    raise SystemExit("Die App startet nicht:\n" + open("app.log").read())
-
-
-def stop(p):
-    begin = time.time()
-    p.send_signal(signal.SIGTERM)
-    p.wait(10)
-    assert time.time() - begin < 3
-
-
-def status():
-    return web.get(URL + "api/status", timeout=30).json()
-
-
-def post(action, **body):
-    return web.post(URL + "api/" + action, json=body, timeout=60)
-
-
-def idle():
-    s = status()
-    return s["current"] == "" and not s["moving"]
-
-
-def until(check, what, seconds=90):
-    end = time.time() + seconds
-    while time.time() < end:
-        if check():
-            return
-        time.sleep(.2)
-    raise SystemExit(f"Zeit abgelaufen: {what}\n{status()}\n{g.media()}")
-
-
-def ok(text):
-    print("OK ", text, flush=True)
-
-
-def raw(request):
-    """Schickt eine von Hand gebaute Anfrage, die requests nie erzeugen würde."""
-    c = http.client.HTTPConnection("127.0.0.1", 8090, timeout=10)
-    c.putrequest(request.pop("method"), request.pop("path"), skip_host=True)
-    for k, v in request.items():
-        c.putheader(k, v)
-    c.endheaders()
-    return c.getresponse().status
-
-
-def setup(**changes):
-    return post("setup", **{"password": "langes-passwort", "source": "/mnt/.ix-apps/app_mounts/immich/data", "secret": "sec",
-                            "layout": "{typ}/{jahr}/{monat}-{monatsname}", "cid": CID, **changes})
-
-
-stray = []
-
-
-class Stranger(http.server.BaseHTTPRequestHandler):
-    """Hier darf nie etwas ankommen."""
-    def do_POST(self):
-        stray.append(self.path)
-        self.send_response(200)
-        self.end_headers()
-    do_GET = do_PUT = do_POST
-
-    def log_message(self, *a):
-        pass
-
-
-threading.Thread(target=http.server.HTTPServer(("127.0.0.1", 9998), Stranger).serve_forever, daemon=True).start()
-g.serve()
-for folder in ("upload", "library", "thumbs", "profile", "backups"):
-    os.makedirs(f"{SRC}/{folder}")
-DAY = "2024-03-05 10:00:00+00"
 motion = b"\xff\xd8\xff\xe1" + os.urandom(4000) + b"\xff\xd9" + b"\0\0\0\x18ftypmp42" + os.urandom(9000)
 asset("a1", "foto.jpg", "IMAGE", DAY, "/data/library/admin/2024/foto.jpg", os.urandom(3000))
 asset("a2", "groß 'Urlaub'.mp4", "VIDEO", "2025-02-01 00:30:00.5+01", "/data/upload/u2/aa/x.mp4", os.urandom(20_000_000), "u2")
@@ -164,10 +39,12 @@ try:
     for icon, start_bytes in (("icon.svg", b"<svg"), ("icon.png", b"\x89PNG")):
         assert requests.get(URL + icon, timeout=5).content.startswith(start_bytes)
     assert requests.get(URL + "api/folders", timeout=5).status_code == 403
-    assert raw({"method": "GET", "path": "/api/status", "Host": "boese.example:8090", "X-App": "1"}) == 403
-    assert raw({"method": "GET", "path": "/api/status", "Host": "192.168.1.5:30490", "X-App": "1"}) == 200
-    assert raw({"method": "GET", "path": "/api/status", "Host": "truenas.local", "X-App": "1"}) == 200
-    for length in ("-1", "10001", "99999999999"):
+    assert web.get(URL + "api/status", timeout=5).ok
+    for host, answer in (("boese.example:8090", "IP-Adresse deines"), ("boese.example.", "IP-Adresse deines"),
+                         ("[::ffff:8.8.8.8]", "IP-Adresse deines"), ("192.168.1.5:30490", "anderen Browser"),
+                         ("truenas.local", "anderen Browser"), ("100.101.102.103", "anderen Browser")):
+        assert raw({"method": "GET", "path": "/api/status", "Host": host, "X-App": "1"}) == 403 and answer in raw.text, (host, raw.text)
+    for length in ("-1", "10001", "99999999999", "+5", "5, 5", "0x5"):
         assert raw({"method": "POST", "path": "/api/login", "Host": "x", "X-App": "1", "Content-Length": length}) == 413
     assert raw({"method": "GET", "path": "/../../etc/passwd", "Host": "x"}) == 404
     ok("fremde Webseiten, überlange Anfragen und Pfadtricks abgewiesen")
@@ -189,7 +66,8 @@ try:
     assert requests.post(URL + "api/login", json={"password": "falsch"}, headers=anyone, timeout=9).status_code == 401
     old = web.cookies.get("immich_gdrive")
     assert post("logout").ok and web.get(URL + "api/status", timeout=5).status_code == 401
-    assert requests.get(URL + "api/status", headers={**anyone, "Cookie": "immich_gdrive=" + old}, timeout=5).status_code == 401
+    stale = {**anyone, "Cookie": "immich_gdrive=" + old, "X-Key": web.headers["X-Key"]}
+    assert requests.get(URL + "api/status", headers=stale, timeout=5).status_code == 401
     assert post("login", password="langes-passwort").ok and status()["configured"]
     ok("Anmelden, falsches Passwort, Abmelden")
 
@@ -212,13 +90,10 @@ try:
     assert errors["ausbruch.jpg"].startswith("Ungültiger Pfad") and status()["skipped"] == 1
     ok("Ablage, Inhalte, Fortsetzen nach Abbruch, Motion Photos, Papierkorb und gesperrter Ordner")
 
-    def uploads():
-        return sum(p.startswith("/upload") for _, p in g.log)
-
     before = uploads()
     assert setup(password="", secret="", layout="{benutzer}/{jahr}", prefix=True, dbcopy=True).ok
     until(lambda: g.media().get("a2") == "Immich Backup/Ben-B/2025/2025-01-31_23-30-00_groß 'Urlaub'.mp4"
-          and "db" in g.media() and idle(), "Formatwechsel")
+          and any(i.startswith("db") for i in g.media()) and idle(), "Formatwechsel")
     assert uploads() - before == 1
     ok("Formatwechsel verschiebt nur, Datenbank mitgesichert")
 
@@ -277,7 +152,8 @@ try:
     stop(app)
     os.rename("data", "data-alt")
     app = start()
-    web.cookies.clear()
+    web.forget()
+    status()
     web.get(URL + "api/folders", timeout=60)
     before = uploads()
     assert setup().ok and post("connect").ok
@@ -291,6 +167,7 @@ try:
     printed = open("app.log", "rb").read()
     assert secret not in printed and b"langes-passwort" not in printed and b"Traceback" not in printed, printed.decode()
     ok("Quelldateien unverändert, keine Geheimnisse im Log")
+    assert g.broken == [], g.broken
     print("Alle Tests bestanden.")
 finally:
     app.kill()

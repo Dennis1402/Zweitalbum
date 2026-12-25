@@ -8,9 +8,13 @@
 <h2>Zugriff auf Google-Daten</h2>
 <p>Die App verwendet die Berechtigung „drive.file“. Sie kann damit in Google Drive nur Dateien und Ordner sehen und ändern, die sie selbst angelegt hat oder die ausdrücklich für sie freigegeben wurden. Außerdem liest sie die E-Mail-Adresse und Kennung des verbundenen Kontos und den belegten Speicherplatz, um beides anzuzeigen und Kontowechsel zu erkennen.</p>
 <h2>Verwendung und Speicherung</h2>
-<p>Die Daten dienen nur dazu, Fotos und Videos, auf Wunsch auch die Immich-Datenbank, in Google Drive zu sichern. Zugangsdaten und der Stand der Sicherung liegen auf dem privaten Server.</p>
+<p>Die Daten dienen nur dazu, Fotos und Videos, auf Wunsch auch die Immich-Datenbank, in Google Drive zu sichern. Die Immich-Datenbank enthält auch Namen, E-Mail-Adressen und Passwort-Hashes der Immich-Benutzer.</p>
+<p>Auf dem privaten Server speichert die App: E-Mail-Adresse und Kennung des Google-Kontos, die Zugangsschlüssel für Google, das Passwort der Weboberfläche als Hash sowie Namen, Pfade, Aufnahmedaten, Prüfsummen und Drive-Kennungen der gesicherten Dateien. An jede Datei in Google Drive hängt sie deren Kennung aus Immich.</p>
+<p>Im Browser speichert sie ein Cookie und einen Schlüssel für die Anmeldung, die nach 30 Tagen ungültig werden. Beides dient keinem anderen Zweck.</p>
+<h2>Löschung</h2>
+<p>Wird eine Datei in Immich gelöscht, bleibt ihre Kopie in Google Drive, bis der Betreiber sie dort löscht. Beim Trennen des Google-Kontos löscht die App dessen Zugangsschlüssel und E-Mail-Adresse. Alle übrigen Daten verschwinden, wenn die App samt Speicher in TrueNAS gelöscht wird.</p>
 <h2>Weitergabe</h2>
-<p>Es werden keine Daten an Dritte weitergegeben, verkauft oder für Werbung genutzt. Die Übertragung erfolgt nur zwischen dem privaten Server und Google.</p>
+<p>Außer an Google Drive selbst werden keine Daten weitergegeben, verkauft oder für Werbung genutzt. Die App sendet keine Statistiken oder Fehlerberichte. Die Übertragung erfolgt nur zwischen dem privaten Server und Google.</p>
 <h2>Zugriff beenden</h2>
 <p>Der Zugriff lässt sich jederzeit in der App oder im <a href="https://myaccount.google.com/connections">Google-Konto</a> widerrufen.</p>
 <p><a href="index.html">Zur Startseite</a></p>

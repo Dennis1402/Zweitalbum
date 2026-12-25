@@ -3,3 +3,4 @@
 !app/page.html
 !app/icon.svg
 !app/icon.png
+!ci/sbom.py
