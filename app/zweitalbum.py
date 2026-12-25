@@ -980,27 +980,26 @@ def send(pool, rows):
 
 def recheck():
     """Vergleicht Originale mit ihren Kopien: geänderte sofort, vor 1.2.0 gesicherte nach und nach im Leerlauf."""
-    columns = "SELECT id, name, path, fid, md5, mark, checked FROM media WHERE " + UNCHECKED
-    rows = q(columns + "checked<0 LIMIT 20") or q(columns + "checked IS NULL LIMIT 20")
+    columns = "SELECT id, name, path, fid, md5, mark, checked FROM media WHERE next<? AND " + UNCHECKED
+    rows = q(columns + "checked<0 LIMIT 20", time.time()) or q(columns + "checked IS NULL LIMIT 20", time.time())
     today = time.strftime("%Y-%m-%d")
     day, used = (get("check_day") or "- 0").split()
     used = int(used) if day == today else 0
     for aid, name, path, fid, md5, mark, checked in rows:
         if interrupted() or get("rescan") == "1" or checked is None and used > CHECK_BYTES:
             return False
+        active[0] = "Nachprüfen: " + name
         try:
             with open_original(path) as f:
                 before = state_of(f)
-                active[0] = "Nachprüfen: " + name
                 sums = Sums().read(f, 0, before[0], gently=True)
                 if state_of(f) != before:
-                    time.sleep(1)
-                    continue
-        except (OSError, RuntimeError) as e:
+                    raise RuntimeError(CHANGED)
+        except (OSError, RuntimeError) as e:  # später noch einmal, die Kopie bleibt solange, wie sie ist
             if source_gone():
                 raise for_all(e) from e
-            q("UPDATE media SET checked=?, warn=? WHERE id=?", time.time(),
-              "Das Original ist nicht mehr lesbar, die Kopie in Google Drive bleibt erhalten. " + explain(e), aid)
+            q("UPDATE media SET next=?, warn=? WHERE id=?", time.time() + 6 * 3600,
+              "Der Vergleich mit dem Original ist nicht möglich. " + explain(e), aid)
             continue
         finally:
             active.pop(0, None)
@@ -1008,15 +1007,15 @@ def recheck():
         put("check_day", f"{today} {used}")
         if sums.md5.hexdigest() == md5:
             q("UPDATE media SET checked=?, warn=? WHERE id=?", time.time(), remark(sums, mark), aid)
-        else:
-            try:
-                if info(fid):
-                    set_aside(aid, fid, name)
-            except ApiError as e:
-                if for_all(e):
-                    raise
-            forget(aid)
-            log("Ein Original weicht von seiner Kopie ab und wird zusätzlich neu gesichert")
+            continue
+        try:
+            if info(fid):
+                set_aside(aid, fid, name)
+        except ApiError as e:
+            if for_all(e):
+                raise
+        forget(aid)
+        log("Ein Original weicht von seiner Kopie ab und wird zusätzlich neu gesichert")
     return bool(rows)
 
 def refresh_list(force):

@@ -551,12 +551,17 @@ def original_changed():
     asset("ext", "ext.jpg", "IMAGE", DAY, "/mnt/tank/fotos/ext.jpg", b"zweite Fassung" * 50, library="L", modified=DAY)
     backup()
     before = uploads()
+    os.rename(blobs["ext"][0], "weg.jpg")  # im falschen Moment nicht lesbar
+    post("sync")
+    until(lambda: status()["odd"], "Hinweis auf fehlendes Original")
+    assert "Vergleich" in status()["odd"][0][1] and status()["done"] == 3 and len(g.copies("ext")) == 1
+    os.rename("weg.jpg", blobs["ext"][0])
     post("sync")
     until(lambda: any(x["data"] == blobs["ext"][1] for x in g.copies("ext")) and idle(), "zweite Fassung")
     settled(3, "beide Fassungen")
     fine()
     earlier = g.copies("ext", "immichFrueher")
-    assert len(earlier) == 1 and earlier[0]["data"] == b"erste Fassung" * 50 and "frühere Fassung" in earlier[0]["name"]
+    assert status()["odd"] == [] and len(earlier) == 1 and earlier[0]["data"] == b"erste Fassung" * 50 and "frühere Fassung" in earlier[0]["name"]
     assert uploads() == before + 1
     # nur neu gespeichert, Inhalt gleich: kein erneuter Upload
     rows[-1][-1] = lab.OLD
