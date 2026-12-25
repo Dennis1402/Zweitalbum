@@ -24,8 +24,26 @@ CID = "good.apps.googleusercontent.com"
 COLS = ["id", "ownerId", "type", "originalPath", "fileCreatedAt", "localDateTime", "deletedAt", "originalFileName",
         "libraryId", "isExternal", "visibility", "checksum"]
 output = open("app.log", "wb")
-web = requests.Session()
-web.headers["X-App"] = "1"
+
+
+class Browser(requests.Session):
+    """Merkt sich wie die Oberfläche neben dem Cookie auch den Schlüssel der Sitzung."""
+    def __init__(self):
+        super().__init__()
+        self.headers["X-App"] = "1"
+
+    def request(self, *a, **k):
+        r = super().request(*a, **k)
+        if r.headers["Content-Type"].startswith("application/json") and "key" in r.json():
+            self.headers["X-Key"] = r.json()["key"]
+        return r
+
+    def forget(self):
+        self.cookies.clear()
+        self.headers.pop("X-Key", None)
+
+
+web = Browser()
 rows, blobs = [], {}
 
 
@@ -42,14 +60,16 @@ def asset(i, name, kind, date, path, data=None, owner="u1", deleted="\\N", view=
 
 def backup(n=[0]):
     n[0] += 1
-    name = f"{SRC}/backups/immich-db-backup-2026122{n[0]}T020000-v4.0.0-pg14.19.sql.gz"
+    stamp = time.strftime("%Y%m%dT%H%M%S", time.localtime(time.time() - 3600 + n[0]))
+    name = f"{SRC}/backups/immich-db-backup-{stamp}-v4.0.0-pg14.19.sql.gz"
     with gzip.open(name, "wt") as f:
         cols = ", ".join(c if c.islower() else f'"{c}"' for c in COLS)
         f.write("\\restrict abc\nCOPY public.album (id) FROM stdin;\nq\n\\.\n\nCOPY public.asset (" + cols + ") FROM stdin;\n")
         f.write("".join("\t".join(r) + "\n" for r in rows))
         f.write('\\.\n\nCOPY public.asset_file (id) FROM stdin;\nzz\n\\.\n\nCOPY public."user" (id, email, password, name)'
-                " FROM stdin;\nu1\ta@b\tHASH\tAnna\nu2\tb@b\tHASH\tBen/B\n\\.\n")
-    os.utime(name, (time.time() + n[0], time.time() + n[0]))
+                " FROM stdin;\nu1\ta@b\tHASH\tAnna\nu2\tb@b\tHASH\tBen/B\n\\.\n\n--\n-- PostgreSQL database dump complete\n--\n\n")
+    os.utime(name, (time.time() - 3600 + n[0], time.time() - 3600 + n[0]))
+    return name
 
 
 def start(**extra):
@@ -104,7 +124,9 @@ def raw(request):
     for k, v in request.items():
         c.putheader(k, v)
     c.endheaders()
-    return c.getresponse().status
+    r = c.getresponse()
+    raw.text = r.read().decode()
+    return r.status
 
 
 def setup(**changes):
@@ -164,10 +186,12 @@ try:
     for icon, start_bytes in (("icon.svg", b"<svg"), ("icon.png", b"\x89PNG")):
         assert requests.get(URL + icon, timeout=5).content.startswith(start_bytes)
     assert requests.get(URL + "api/folders", timeout=5).status_code == 403
-    assert raw({"method": "GET", "path": "/api/status", "Host": "boese.example:8090", "X-App": "1"}) == 403
-    assert raw({"method": "GET", "path": "/api/status", "Host": "192.168.1.5:30490", "X-App": "1"}) == 200
-    assert raw({"method": "GET", "path": "/api/status", "Host": "truenas.local", "X-App": "1"}) == 200
-    for length in ("-1", "10001", "99999999999"):
+    assert web.get(URL + "api/status", timeout=5).ok
+    for host, answer in (("boese.example:8090", "IP-Adresse deines"), ("boese.example.", "IP-Adresse deines"),
+                         ("[::ffff:8.8.8.8]", "IP-Adresse deines"), ("192.168.1.5:30490", "anderen Browser"),
+                         ("truenas.local", "anderen Browser"), ("100.101.102.103", "anderen Browser")):
+        assert raw({"method": "GET", "path": "/api/status", "Host": host, "X-App": "1"}) == 403 and answer in raw.text, (host, raw.text)
+    for length in ("-1", "10001", "99999999999", "+5", "5, 5", "0x5"):
         assert raw({"method": "POST", "path": "/api/login", "Host": "x", "X-App": "1", "Content-Length": length}) == 413
     assert raw({"method": "GET", "path": "/../../etc/passwd", "Host": "x"}) == 404
     ok("fremde Webseiten, überlange Anfragen und Pfadtricks abgewiesen")
@@ -189,7 +213,8 @@ try:
     assert requests.post(URL + "api/login", json={"password": "falsch"}, headers=anyone, timeout=9).status_code == 401
     old = web.cookies.get("immich_gdrive")
     assert post("logout").ok and web.get(URL + "api/status", timeout=5).status_code == 401
-    assert requests.get(URL + "api/status", headers={**anyone, "Cookie": "immich_gdrive=" + old}, timeout=5).status_code == 401
+    stale = {**anyone, "Cookie": "immich_gdrive=" + old, "X-Key": web.headers["X-Key"]}
+    assert requests.get(URL + "api/status", headers=stale, timeout=5).status_code == 401
     assert post("login", password="langes-passwort").ok and status()["configured"]
     ok("Anmelden, falsches Passwort, Abmelden")
 
@@ -218,7 +243,7 @@ try:
     before = uploads()
     assert setup(password="", secret="", layout="{benutzer}/{jahr}", prefix=True, dbcopy=True).ok
     until(lambda: g.media().get("a2") == "Immich Backup/Ben-B/2025/2025-01-31_23-30-00_groß 'Urlaub'.mp4"
-          and "db" in g.media() and idle(), "Formatwechsel")
+          and any(i.startswith("db") for i in g.media()) and idle(), "Formatwechsel")
     assert uploads() - before == 1
     ok("Formatwechsel verschiebt nur, Datenbank mitgesichert")
 
@@ -277,7 +302,8 @@ try:
     stop(app)
     os.rename("data", "data-alt")
     app = start()
-    web.cookies.clear()
+    web.forget()
+    status()
     web.get(URL + "api/folders", timeout=60)
     before = uploads()
     assert setup().ok and post("connect").ok

@@ -6,6 +6,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, parse_qsl, urlparse
 
+guard = threading.RLock()
 drive, sessions, log, faults, state = {}, {}, [], {}, {"n": 0, "account": "A", "granted": False, "token_ok": True}
 
 
@@ -21,24 +22,43 @@ def trashed(i):
 
 
 def media():
-    return {x["appProperties"]["immichId"]: path(i) for i, x in drive.items() if "appProperties" in x and not trashed(i)}
+    with guard:
+        return {x["appProperties"]["immichId"]: path(i) for i, x in drive.items()
+                if x.get("appProperties", {}).get("immichId") and not trashed(i)}
 
 
 def content(aid):
-    return next(x["data"] for i, x in drive.items()
-                if x.get("appProperties", {}).get("immichId") == aid and not trashed(i))
+    return copies(aid)[0]["data"]
+
+
+def copies(aid, key="immichId"):
+    """Alle sichtbaren Kopien einer Datei. Mehr als eine wäre ein Duplikat."""
+    with guard:
+        return [{**x, "path": path(i), "id": i} for i, x in drive.items()
+                if x.get("appProperties", {}).get(key) == aid and not trashed(i)]
 
 
 def fault(name):
-    if faults.get(name, 0) > 0:
-        faults[name] -= 1
-        return True
-    return False
+    with guard:
+        if faults.get(name, 0) > 0:
+            faults[name] -= 1
+            return True
+        return False
 
 
 def new_id():
-    state["n"] += 1
-    return f"id{state['n']}"
+    with guard:
+        state["n"] += 1
+        return f"id{state['n']}"
+
+
+def shown(i):
+    """Eine Datei, wie Google sie beschreibt."""
+    x = drive[i]
+    about = {"id": i, "trashed": trashed(i), **{k: v for k, v in x.items() if k not in ("data", "trashed")}}
+    if "data" in x:
+        about.update(md5Checksum=hashlib.md5(x["data"]).hexdigest(), size=str(len(x["data"])))
+    return about
 
 
 class Google(BaseHTTPRequestHandler):
@@ -62,6 +82,10 @@ class Google(BaseHTTPRequestHandler):
 
     def handle_any(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        with guard:
+            self.answer(body)
+
+    def answer(self, body):
         url = urlparse(self.path)
         p, a, m = url.path, {k: v[0] for k, v in parse_qs(url.query).items()}, self.command
         log.append((m, p))
@@ -77,18 +101,30 @@ class Google(BaseHTTPRequestHandler):
                                   "storageQuota": {"limit": "107374182400", "usage": "32212254720"}})
         if p == "/drive/v3/files":
             return self.create_folder(json.loads(body)) if m == "POST" else self.list_files(a)
+        if p == "/drive/v3/files/generateIds":
+            if fault("noids"):
+                return self.error(403, "insufficientFilePermissions")
+            return self.out(200, {"ids": [new_id() for _ in range(int(a["count"]))]})
         i = p.split("/")[-1]
-        x = drive[i]
+        x = drive.get(i)
+        if not x:
+            return self.error(404, "notFound")
         if m == "PATCH":
-            x.update(json.loads(body))
+            if fault("patch500"):
+                return self.error(500, "backendError")
+            new = json.loads(body)
+            if "appProperties" in new:  # wie bei Google: Einträge ergänzen, null löscht
+                both = {**x.get("appProperties", {}), **new.pop("appProperties")}
+                x["appProperties"] = {k: v for k, v in both.items() if v is not None}
+            x.update(new)
             if "addParents" in a:
+                if a["addParents"] not in drive:
+                    return self.error(404, "notFound")
                 assert a["removeParents"] == x["parents"][0]
                 x["parents"] = [a["addParents"]]
             return self.out(200, {"id": i})
-        if m == "GET":
-            return self.out(200, {"parents": x["parents"]})
-        drive.pop(i)
-        self.out(204)
+        assert m == "GET", "Die App darf in Drive nie endgültig löschen"
+        self.out(200, shown(i))
 
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = handle_any
 
@@ -122,6 +158,10 @@ class Google(BaseHTTPRequestHandler):
             return self.out(404)
         if not s:
             return self.out(404)
+        if s["done"]:
+            return self.uploaded(s)
+        if fault("query500") and "*" in self.headers["Content-Range"]:
+            return self.out(500)
         r = self.headers["Content-Range"]
         total = int(r.split("/")[1])
         if "*" not in r:
@@ -129,16 +169,27 @@ class Google(BaseHTTPRequestHandler):
             if start and fault("mid500"):
                 return self.out(500)
             assert start == len(s["buf"])
+            if fault("half"):  # Google nimmt nur einen Teil an
+                body = body[:len(body) // 2 // 262144 * 262144]
             s["buf"] += body
         if len(s["buf"]) < total:
             return self.out(308, b"", {"Range": f"bytes=0-{len(s['buf']) - 1}"} if s["buf"] else {})
-        i = s["id"] if s["id"] in drive else new_id()
-        s["id"] = i
-        drive[i] = {**drive.get(i, {"mimeType": "x"}), **s["meta"], "data": bytes(s["buf"])}
+        i = s["id"] or new_id()
+        s.update(id=i, done=True)
+        data = bytes(s["buf"])
+        if fault("corrupt"):
+            data = data[:-1] + b"!"
+        drive[i] = {**drive.get(i, {"mimeType": "x"}), **s["meta"], "data": data}
         if fault("lostreply"):
             self.close_connection = True
             return self.connection.close()
-        self.out(200, {"id": i, "md5Checksum": hashlib.md5(drive[i]["data"]).hexdigest()})
+        self.uploaded(s)
+
+    def uploaded(self, s):
+        about = shown(s["id"])
+        if fault("nomd5"):
+            del about["md5Checksum"]
+        self.out(200, about)
 
     def start_upload(self, m, p, meta):
         if fault("quota"):
@@ -148,21 +199,33 @@ class Google(BaseHTTPRequestHandler):
         if m == "PATCH":
             assert "parents" not in meta
             i = p.split("/")[-1]
+            if i not in drive:
+                return self.error(404, "notFound")
         else:
-            assert all(x in drive for x in meta["parents"])
-            i = None
+            if not all(x in drive for x in meta["parents"]):
+                return self.error(404, "notFound")
+            i = meta.pop("id", None)
+            if i in drive:
+                return self.error(409, "fileIdInUse")
         key = str(len(sessions))
-        sessions[key] = {"meta": meta, "buf": bytearray(), "id": i}
+        sessions[key] = {"meta": meta, "buf": bytearray(), "id": i, "done": False}
         self.out(200, {}, {"Location": "https://www.googleapis.com/session/" + key})
 
     def create_folder(self, x):
         i = new_id()
+        state["folders"] = state.get("folders", 0) + 1
         x["parents"] = ["ROOT" if y == "root" else y for y in x["parents"]]
         drive[i] = x
         self.out(200, {"id": i})
 
     def list_files(self, a):
+        assert "trashed=false" in a["q"]
         ids = [i for i in drive if not trashed(i)]
+        kind = re.search(r"mimeType(!?=)'(.+?)'", a["q"])
+        if kind:
+            ids = [i for i in ids if (drive[i]["mimeType"] == kind[2]) == (kind[1] == "=")]
+        if faults.get("shortlist") and not kind:
+            ids = []
         by_id = re.search(r"key='immichId' and value='(.+?)' }", a["q"])
         by_name = re.search(r"name='(.+?)' and '(\w+)' in parents", a["q"])
         if by_id:
@@ -170,10 +233,10 @@ class Google(BaseHTTPRequestHandler):
         elif by_name:
             name, parent = by_name[1].replace("\\'", "'"), by_name[2].replace("root", "ROOT")
             ids = [i for i in ids if drive[i]["name"] == name and drive[i]["parents"] == [parent]]
-        start = int(a.get("pageToken", 0))
-        result = {"files": [{"id": i, **{k: v for k, v in drive[i].items() if k != "data"}} for i in ids[start:start + 3]]}
-        if len(ids) > start + 3:
-            result["nextPageToken"] = str(start + 3)
+        start, step = int(a.get("pageToken") or 0), state.get("page", 3)
+        result = {"files": [shown(i) for i in ids[start:start + step]]}
+        if len(ids) > start + step:
+            result["nextPageToken"] = str(start + step)
         self.out(200, result)
 
 
