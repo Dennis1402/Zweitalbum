@@ -16,7 +16,7 @@ echo "::endgroup::"; echo "::group::Python auf Sicherheitsfehler prüfen"
 # B104: Im Container muss die Seite auf allen Adressen lauschen. B608: Die SQL-Bausteine sind feste Texte aus dem Code.
 docker pull -q debian:trixie-slim
 docker run --rm -v "$PWD/app:/app:ro" debian:trixie-slim sh -c \
-  'apt-get -qq update && apt-get -qq install -y --no-install-recommends bandit > /dev/null 2>&1 && bandit -q -r /app -ll -s B104,B608'
+  'apt-get -qq update && apt-get -qq install -y --no-install-recommends bandit > /dev/null 2>&1 && bandit -r /app -ll -s B104,B608'
 
 echo "::endgroup::"; echo "::group::Image bauen"
 docker build -t "$IMAGE:geprueft" \

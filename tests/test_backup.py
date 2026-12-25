@@ -305,10 +305,10 @@ def killed():
         connected()
         until(lambda: len(calls) >= 3, "Upload läuft")
         crash()  # wie bei einem Stromausfall
-        begun = uploads()
         app = start()
         settled(6, "Fortsetzung nach Absturz")
-        assert uploads() == begun and len(set(calls)) == 1, "angefangener Upload wurde nicht fortgesetzt"
+        begun = [s for s in g.sessions.values() if s["meta"]["name"] == "v.mp4"]
+        assert len(begun) == 1 and len(set(calls)) == 1, "angefangener Upload wurde nicht fortgesetzt"
         fine()
         # Absturz genau zwischen der Bestätigung von Google und dem Speichern
         for n in range(4):
