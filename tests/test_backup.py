@@ -3,6 +3,7 @@ import gzip
 import os
 import random
 import sqlite3
+import subprocess
 import sys
 import time
 
@@ -526,8 +527,8 @@ def changes_in_drive():
     before = uploads()
     g.faults["shortlist"] = 1
     post("sync")
-    until(lambda: not state("SELECT 1 FROM kv WHERE k='rescan' AND v='1'") and idle(), "Abgleich mit leerer Liste")
-    time.sleep(1)
+    until(lambda: g.state.get("short") and idle(), "Abgleich mit leerer Liste")
+    time.sleep(2)
     assert uploads() == before and status()["done"] == 30
     del g.faults["shortlist"]
     # Der ganze Ordner wurde in den Papierkorb gelegt
@@ -638,6 +639,34 @@ def formats():
     ok("HEIC, HEIF, AVIF, RAW und Videoformate kommen bytegenau an")
 
 
+def restore():
+    """Der Weg zurück: aus Drive und Datenbank-Backup entsteht wieder ein Immich-Ordner."""
+    ready(5)
+    asset("lib", "Größe ß.heic", "IMAGE", DAY, "/data/library/admin/2024/Größe ß.heic", os.urandom(3000))
+    asset("doppelt", "p0-kopie.jpg", "IMAGE", DAY, "/data/upload/u2/kopie.jpg", blobs["p0"][1])
+    asset("ext", "ext.jpg", "IMAGE", DAY, "/mnt/tank/fotos/ext.jpg", b"extern" * 99, library="L")
+    asset("weg", "weg.jpg", "IMAGE", DAY, "/data/upload/u1/weg.jpg", b"weg" * 99, deleted=DAY)
+    backup()
+    connected(dbcopy=True, prefix=True, layout="{benutzer}/{jahr}")
+    settled(8, "Sicherung")
+    for x in list(g.drive.values()):  # „In Drive alles auswählen und herunterladen“
+        if "data" in x:
+            path = "geladen/" + g.path(next(i for i, y in g.drive.items() if y is x))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(x["data"])
+    dump = [f"geladen/Immich Backup/Datenbank/{n}" for n in os.listdir("geladen/Immich Backup/Datenbank")][0]
+    tool = [sys.executable, os.path.join(lab.HERE, "..", "tools", "restore.py"), dump, "geladen", "neu"]
+    text = subprocess.run(tool, check=True, capture_output=True, text=True).stdout
+    assert text.startswith("7 Dateien kopiert, 0 waren schon da."), text
+    assert "upload/u1/weg.jpg" in text and "ext.jpg" in text
+    for i in ("p0", "p1", "p2", "p3", "p4", "lib", "doppelt"):
+        with open(blobs[i][0].replace(SRC, "neu"), "rb") as f:
+            assert f.read() == blobs[i][1], i
+    assert subprocess.run(tool, check=True, capture_output=True, text=True).stdout.startswith("0 Dateien kopiert, 7 waren")
+    ok("Wiederherstellen: alle Originale liegen wieder dort, wo Immich sie erwartet")
+
+
 def parser():
     """Der Leser der Datenbank-Backups für sich, mit Zeilen, die Immich so schreiben kann."""
     a = lab.load()
@@ -676,7 +705,7 @@ def parser():
 
 ALL = [parser, broken_dumps, shrunk_list, old_dump_copied_back, nothing_silent, lost_replies, damaged_upload,
        changed_while_uploading, big_file, killed, broken_state, google_down, quota, source_gone, other_account, other_source,
-       changes_in_drive, original_changed, trash_and_restore, update_from_1_1_0, formats]
+       changes_in_drive, original_changed, trash_and_restore, update_from_1_1_0, formats, restore]
 try:
     for test in ALL:
         if len(sys.argv) == 1 or test.__name__ in sys.argv[1:]:

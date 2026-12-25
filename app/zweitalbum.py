@@ -35,6 +35,7 @@ for ext, mime in (("heic", "image/heic"), ("heif", "image/heif"), ("avif", "imag
 
 os.umask(0o077)  # Token und Datenbank nur für diesen Dienst lesbar
 os.makedirs(DATA, exist_ok=True)
+os.environ["SQLITE_TMPDIR"] = DATA  # große Sortierungen nicht im kleinen /tmp des Containers
 STATE, COPY, BROKEN, WORK = (DATA + n for n in ("/state.db", "/state-kopie.db", "/state-defekt.db", "/liste.db"))
 
 def healthy(path):

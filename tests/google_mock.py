@@ -231,7 +231,8 @@ class Google(BaseHTTPRequestHandler):
         kind = re.search(r"mimeType(!?=)'(.+?)'", a["q"])
         if kind:
             ids = [i for i in ids if (drive[i]["mimeType"] == kind[2]) == (kind[1] == "=")]
-        if faults.get("shortlist") and not kind:
+        if faults.get("shortlist") and kind and kind[1] == "!=":
+            state["short"] = state.get("short", 0) + 1
             ids = []
         by_id = re.search(r"key='immichId' and value='(.+?)' }", a["q"])
         by_name = re.search(r"name='(.+?)' and '(\w+)' in parents", a["q"])

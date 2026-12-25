@@ -1,0 +1,22 @@
+# Prüft Vorschläge (Pull Requests). Darf nur lesen und kann deshalb nichts veröffentlichen.
+name: Prüfen
+on: pull_request
+permissions:
+  contents: read
+concurrency:
+  group: pruefen-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  pruefen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      IMAGE: ghcr.io/dennis1402/zweitalbum
+    steps:
+      - name: Code holen
+        run: |
+          git init -q .
+          git fetch -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - name: Bauen und prüfen
+        run: ci/pruefen.sh

@@ -15,8 +15,28 @@ import time
 import google_mock as g
 import lab
 import requests
-from lab import (CID, DAY, SRC, URL, asset, backup, blobs, connected, device, fresh, idle, ok, photos, post, setup, state,
-                 status, until, untouched, web)
+from lab import (
+    CID,
+    DAY,
+    SRC,
+    URL,
+    asset,
+    backup,
+    blobs,
+    connected,
+    device,
+    fresh,
+    idle,
+    ok,
+    photos,
+    post,
+    setup,
+    state,
+    status,
+    until,
+    untouched,
+    web,
+)
 
 app = None
 PASSWORD = "langes-passwort"
