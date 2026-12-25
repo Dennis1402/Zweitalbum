@@ -1219,7 +1219,8 @@ def status():
             "speed": speed(), "connected": bool(get("refresh")), "email": get("email"), "paused": get("paused") == "1",
             "dbcopy": copy, "skipped": left.get("motion", int(get("skipped") or 0)),
             "left": left.get("trash", 0) + left.get("locked", 0), "notice": bool(get("notice")), "hints": hints(left),
-            "shrink": shrink, "errors": q("SELECT name, error FROM media WHERE error IS NOT NULL AND gone=0 LIMIT 50"),
+            "rescued": bool(get("rescued")), "shrink": shrink,
+            "errors": q("SELECT name, error FROM media WHERE error IS NOT NULL AND gone=0 LIMIT 50"),
             "odd": q("SELECT name, warn FROM media WHERE warn IS NOT NULL AND gone=0 LIMIT 50"),
             "cfg": {"cid": get("cid"), "layout": get("layout"), "prefix": get("prefix") == "1", "mounts": mounts(),
                     "dbcopy": get("dbcopy") == "1", "source": "/mnt" + (get("source") or HOST)[len(HOST):]}}

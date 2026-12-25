@@ -142,7 +142,7 @@ el('notice').hidden=!d.notice;el('off').hidden=d.connected||!!d.login;
 const pc=d.total?Math.floor(d.done/d.total*100):0;el('bar').setAttribute('aria-valuenow',pc);el('fill').setAttribute('width',d.total?d.done/d.total*400:0);el('count').textContent=d.total?num(d.done)+' von '+num(d.total)+' gesichert':'';el('pc').textContent=pc+' %';
 el('now').textContent=!d.connected?'':d.paused?'Pausiert':d.current?d.current+(d.speed?' ('+num(Math.round(d.speed/1e5)/10)+' MB/s)':''):d.total&&d.done===d.total&&!d.moving?'Alles ist gesichert.':'Wartet';
 el('problem').textContent=actErr||d.problem;
-el('hints').hidden=!d.hints.length;list('hintl',d.hints);
+el('hints').hidden=!d.hints.length;el('ack2').hidden=!d.rescued;list('hintl',d.hints);
 el('shrink').hidden=!d.shrink;if(d.shrink)el('shrinkt').textContent=num(d.shrink.lost)+' von '+num(d.shrink.known)+' bekannten Dateien fehlen dort. Die bisherige Liste gilt vorerst weiter.';
 el('odd').hidden=!d.odd.length;el('oddh').textContent=num(d.flagged)+' auffällig';list('oddl',d.odd.map(x=>x[0]+': '+x[1]));
 const f=[['Ausstehend',num(d.total-d.done)],['Bestand',num(d.photos)+' Fotos, '+num(d.videos)+' Videos'],['Letzter Upload',when(d.last)],['Stand der Dateiliste',when(d.dump)]];
