@@ -153,6 +153,7 @@ if(d.moving)f.push(['Werden umsortiert',num(d.moving)]);
 if(d.cfg.dbcopy)f.push(['Datenbank gesichert',when(d.dbcopy)]);
 if(d.connected&&d.email)f.push(['Google-Konto',d.email]);
 if(d.quota&&d.quota.limit)f.push(['Google-Speicher',gb(+d.quota.usage)+' von '+gb(+d.quota.limit)+' belegt']);
+f.push(['Version',d.version]);
 el('facts').replaceChildren(...f.flatMap(([a,b])=>[Object.assign(document.createElement('dt'),{textContent:a}),Object.assign(document.createElement('dd'),{textContent:b})]));
 el('toggle').textContent=d.paused?'Fortsetzen':'Pausieren';el('toggle').hidden=el('sync').hidden=!d.connected;el('hero').hidden=!d.connected&&!d.total;el('toggle').className=d.paused?'':'q';el('sync').className=d.paused?'q':'';
 el('failed').hidden=!d.errors.length;el('fh').textContent=num(d.failed)+' fehlgeschlagen';
