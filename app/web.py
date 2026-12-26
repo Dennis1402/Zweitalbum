@@ -38,8 +38,11 @@ def hints(left):
     if get("rescued"):
         out.append("Die eigene Datenbank war beschädigt. Zweitalbum macht mit der letzten Kopie weiter und gleicht sie mit"
                    " Google Drive ab.")
-    if live.get("trouble"):
-        out.append(live["trouble"])
+    access, trouble = live["access"], live.get("trouble")  # der Hintergrund-Thread kann beides jederzeit ändern
+    if access:
+        out.append(access)
+    if trouble and trouble != access:
+        out.append(trouble)
     if get("bad"):
         out.append("Das neueste Datenbank-Backup von Immich ist unbrauchbar, deshalb gilt ein älterer Stand. " + get("bad"))
     if live["dump"] and time.time() - live["dump"] > 3 * DAY:

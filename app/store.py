@@ -10,7 +10,8 @@ os.environ["SQLITE_TMPDIR"] = DATA  # große Sortierungen nicht im kleinen /tmp 
 STATE, COPY, BROKEN, WORK = (DATA + n for n in ("/state.db", "/state-kopie.db", "/state-defekt.db", "/liste.db"))
 if not os.access(DATA, os.R_OK | os.W_OK | os.X_OK) or os.path.exists(STATE) and not os.access(STATE, os.R_OK | os.W_OK):
     sys.exit(f"Der App-Speicher {DATA} gehört nicht dem Benutzer {os.getuid()}:{os.getgid()}, unter dem Zweitalbum läuft."
-             " Bitte die ganze App-Konfiguration in TrueNAS durch die aktuelle truenas.yaml ersetzen.")
+             " In der YAML muss bei beiden Diensten derselbe Benutzer stehen, bei „rechte“ in der Zeile mit chown. Fehlt dieser"
+             " Dienst, bitte die ganze App-Konfiguration in TrueNAS durch die aktuelle truenas.yaml ersetzen.")
 
 def healthy(path):
     """Prüft eine Datenbankdatei. Nur echte Schäden zählen, keine vorübergehenden Lesefehler."""
@@ -49,7 +50,7 @@ def log(text):
     print(time.strftime("%Y-%m-%d %H:%M:%S ") + text, flush=True)
 
 live: dict[str, Any] = {"current": "", "login": None, "problem": "", "dump": None, "token": "", "exp": 0, "folders": [], "quota": None,
-        "strikes": 0, "counts": None, "ids": []}
+        "strikes": 0, "counts": None, "ids": [], "access": None}
 
 def q(sql, *a):
     with lock:
@@ -112,6 +113,10 @@ def backup_state():
     except (sqlite3.Error, OSError) as e:
         log(f"Kopie der eigenen Datenbank nicht möglich ({type(e).__name__})")
 
+def again():
+    """Versucht bisher nicht lesbare Dateien sofort noch einmal, statt bis zu sechs Stunden zu warten."""
+    q("UPDATE media SET next=0 WHERE error LIKE 'Kein Leserecht%'")
+
 def tidy():
     """Räumt nach einem Update falsche Fehlereinträge früherer Versionen auf."""
     wrong = [i for i, p in q("SELECT id, path FROM media WHERE done IS NULL AND path LIKE '%encoded-video/%'") if in_photo(p)]
@@ -122,6 +127,7 @@ def tidy():
     q("UPDATE media SET error=NULL, tries=0, next=0 WHERE error LIKE 'Externe Bibliothek ist unter diesem Pfad%'")
 
 tidy()
+again()  # vielleicht wurde die App gerade mit anderen Rechten neu gestartet
 if rescued:
     log("Die eigene Datenbank war beschädigt. " + ("Weiter mit der letzten Kopie." if get("pw") else "Neue Einrichtung nötig."))
     q("DELETE FROM kv WHERE k LIKE 'sid:%'")  # die Kopie könnte abgemeldete Sitzungen enthalten

@@ -102,8 +102,88 @@ def foreign_storage():
     os.makedirs("fremd", mode=0o500)
     env = {"PATH": os.environ["PATH"], "HOST_DIR": lab.WORK + "/mnt", "DATA_DIR": lab.WORK + "/fremd", "PORT": "8091"}
     r = subprocess.run([sys.executable, "-I", "-B", lab.APP], env=env, capture_output=True, text=True, timeout=20)
-    assert r.returncode == 1 and "truenas.yaml" in r.stderr and "Traceback" not in r.stderr, r.stderr
+    assert r.returncode == 1 and "truenas.yaml" in r.stderr and "bei beiden Diensten" in r.stderr and "Traceback" not in r.stderr, r.stderr
     ok("App-Speicher eines anderen Benutzers: klare Meldung statt Absturz")
+
+
+def unreadable_immich():
+    """Jede Stelle, an der das Leserecht fehlen kann, ergibt dieselbe klare Meldung ohne Pfade."""
+    if os.getuid() == 0:
+        return print("--  übersprungen: Root darf alles lesen")
+    im, src = a.immich, lab.SRC
+    os.makedirs(src + "/upload/u1", exist_ok=True)
+    os.makedirs("mnt/tank/extern", exist_ok=True)
+    photo, dump = src + "/upload/u1/geheimer-name.jpg", src + "/backups/immich-db-backup-20260101T020000-v4.0.0-pg14.19.sql.gz"
+    outside = "mnt/tank/extern/geheimer-name.jpg"
+    for path in (photo, dump, outside):
+        with open(path, "wb") as f:
+            f.write(b"x")
+    store.q("INSERT INTO media(id, name, kind, folder, path, taken) VALUES('r1','a','IMAGE','f','/data/upload/u1/geheimer-name.jpg',''),"
+            " ('r2','b','IMAGE','f','ext:/mnt/tank/extern/geheimer-name.jpg','')")
+    assert im.no_access() is None, im.no_access()
+
+    def closed(path, what, bits=0):
+        mode = os.stat(path).st_mode & 0o777
+        os.chmod(path, bits)
+        try:
+            text = im.no_access()
+            assert text and text.startswith(f"Kein Leserecht für {what}: "), (path, text)
+            assert f"als {os.getuid()}:{os.getgid()}, der Besitzer ist {os.getuid()}:{os.getgid()} mit den Rechten {bits:03o}." in text, text
+            assert "#leserechte" in text and "geheim" not in text and "app_mounts" not in text and len(text) < 300, text
+        finally:
+            os.chmod(path, mode)
+        assert im.no_access() is None
+
+    for path in (src, src + "/upload", os.path.dirname(src)):
+        closed(path, "den Immich-Ordner")
+    for path, bits in ((src + "/backups", 0), (src + "/backups", 0o100), (src + "/backups", 0o400), (dump, 0)):
+        closed(path, "die Datenbank-Backups von Immich", bits)
+    closed(photo, "Originale von Immich")
+    closed(outside, "eine externe Bibliothek von Immich")
+    os.remove(photo)  # fehlt nur: kein Rechteproblem
+    assert im.no_access() is None
+
+    # Fehlt das Datenbank-Backup, darf eine gesperrte externe Bibliothek diese Meldung nicht verdecken
+    os.rename(dump, "weg.sql.gz")
+    os.chmod(outside, 0)
+    try:
+        im.newest_dump()
+    except RuntimeError as e:
+        assert "noch kein Datenbank-Backup" in str(e), e
+    else:
+        raise AssertionError("Backup erfunden")
+    finally:
+        os.chmod(outside, 0o644)
+        os.rename("weg.sql.gz", dump)
+    # Ein Backup mit unbekanntem Namen, das gerade verschwindet, stört weder Suche noch Prüfung
+    lost = os.path.dirname(dump) + "/immich-db-backup-x.sql.gz"
+    os.symlink("/gibt/es/nicht", lost)
+    assert im.no_access() is None and im.newest_dump().endswith(os.path.basename(dump))
+    os.remove(lost)
+
+    # Suche und Eintrag von Hand vor der Einrichtung
+    source = store.get("source")
+    store.q("DELETE FROM kv WHERE k='source'")
+    os.chmod(src, 0)
+    try:
+        found = im.detect()
+        assert not found["folders"] and found["denied"] == 1 and "#leserechte" in found["advice"], found
+        try:
+            im.add_folder("/" + src)
+        except RuntimeError as e:
+            assert "#leserechte" in sync.explain(e), e
+        else:
+            raise AssertionError("angenommen")
+        os.chmod("mnt", 0)
+        assert im.no_access().startswith("Kein Leserecht für /mnt: ")
+    finally:
+        os.chmod("mnt", 0o755)
+        os.chmod(src, 0o755)
+        store.put("source", source)
+        store.q("DELETE FROM media WHERE id IN ('r1', 'r2')")
+        os.remove(dump)
+        os.remove(outside)
+    ok("fehlendes Leserecht auf Ordner, Backups, Fotos und externe Bibliotheken: klare Meldung mit Lösung")
 
 
 def disconnect_while_polling():
@@ -358,7 +438,7 @@ def same_names():
     ok("gleichnamige Ordner: die Wahl hängt nicht von der Reihenfolge ab")
 
 
-ALL = [modules, foreign_storage, disconnect_while_polling, late_access_token, backups_in_parallel, clicks_while_working, same_names]
+ALL = [modules, foreign_storage, unreadable_immich, disconnect_while_polling, late_access_token, backups_in_parallel, clicks_while_working, same_names]
 for test in ALL:
     if len(sys.argv) == 1 or test.__name__ in sys.argv[1:]:
         test()

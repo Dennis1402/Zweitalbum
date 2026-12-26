@@ -236,6 +236,16 @@ def damaged_upload():
     settled(3, "nach beschädigten Uploads")
     fine()
     assert sum(1 for x in g.drive.values() if x.get("trashed")) == 2
+    # Abgleich, solange die falsche Kopie noch in Drive liegt: Sie ist gleich groß, zählt aber nicht als gesichert
+    ready(1)
+    backup()
+    g.faults.update(corrupt=1, patch500=1)
+    connected()
+    until(lambda: not g.faults["patch500"], "Wegräumen scheitert")
+    post("sync")
+    settled(1, "Abgleich mit falscher Kopie")
+    fine()
+    assert g.copies("p0", "immichFrueher") == [] and sum(1 for x in g.drive.values() if x.get("trashed")) == 1
     ready(2)
     backup()
     g.faults.update(nomd5=5)
@@ -445,6 +455,59 @@ def source_gone():
     settled(40, "Dataset wieder da")
     fine()
     ok("Dataset fällt aus: Pause statt vieler Fehler, danach vollständig")
+
+
+def printed_since(at):
+    with open("app.log", encoding="utf-8") as f:
+        f.seek(at)
+        return f.read()
+
+
+def no_permission():
+    """Der Immich-Ordner gehört nach einem Neustart jemand anderem: klare Meldung in Log und Oberfläche, nichts geht verloren."""
+    global app
+    if os.getuid() == 0:
+        return print("--  übersprungen: Root darf alles lesen")
+    ready(5)
+    backup()
+    connected()
+    settled(5, "Ausgangslage")
+    stop(app)
+    before, at = uploads(), os.path.getsize("app.log")
+    os.chmod(SRC, 0)
+    try:
+        app = start()
+        until(lambda: any("Kein Leserecht für den Immich-Ordner" in h for h in status()["hints"]), "Hinweis", 20)
+        post("sync")
+        until(lambda: idle() and status()["problem"] == "", "Abgleich trotz fehlender Rechte")
+        s, printed = status(), printed_since(at)
+        assert s["done"] == s["total"] == 5 and s["failed"] == 0, s
+        assert sum("Kein Leserecht" in h for h in s["hints"]) == 1 and not any("noch kein Datenbank-Backup" in h for h in s["hints"]), s
+        assert printed.count("Kein Leserecht für den Immich-Ordner: Zweitalbum läuft als ") == 1, printed
+        assert "#leserechte" in printed and "app_mounts" not in printed, printed
+        assert app.poll() is None
+    finally:
+        os.chmod(SRC, 0o755)
+    post("ack")  # beendet nur die Wartepause
+    until(lambda: not status()["hints"], "Hinweis verschwindet von selbst", 30)
+    assert "wieder lesbar" in printed_since(at)
+    settled(5, "Rechte wieder da")
+    assert uploads() == before
+    # Eine einzelne Datei: Nach einem Neustart mit den richtigen Rechten geht es sofort weiter, nicht erst nach der Wartezeit
+    photos(1, prefix="zu")
+    os.chmod(blobs["zu0"][0], 0)
+    try:
+        backup()
+        post("sync")
+        until(lambda: status()["failed"] == 1 and idle(), "Fehler bei der einen Datei")
+        assert status()["errors"][0][1].startswith("Kein Leserecht: ") and state("SELECT next>? FROM media WHERE id='zu0'", time.time())[0][0]
+        stop(app)
+    finally:
+        os.chmod(blobs["zu0"][0], 0o644)
+    app = start()
+    until(lambda: status()["done"] == 6 and idle(), "nach dem Neustart", 15)
+    fine()
+    ok("kein Leserecht beim Start: Meldung in Log und Oberfläche, danach geht es ohne neue Uploads weiter")
 
 
 def other_account():
@@ -672,6 +735,56 @@ def update_from_1_1_0():
     ok("Update von 1.1.0: nichts neu hochgeladen, beschädigte alte Kopie gefunden und ersetzt")
 
 
+OLD_COMMIT = "fa7a41e4c677261d9176d392f4371d5c5336ecb6"  # main bei Version 1.2.0
+
+
+def old_app():
+    """Der Code von Version 1.2.0: im Image über OLD_APP eingebunden, sonst aus dem Git-Verlauf. None, wenn beides fehlt."""
+    if os.environ.get("OLD_APP"):
+        return os.environ["OLD_APP"]
+    os.makedirs("alt", exist_ok=True)
+    try:
+        for name in ("zweitalbum.py", "page.html", "icon.svg", "icon.png"):
+            with open("alt/" + name, "wb") as f:
+                subprocess.run(["git", "-C", os.path.join(lab.HERE, ".."), "show", f"{OLD_COMMIT}:app/{name}"], check=True, stdout=f,
+                               stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return os.path.abspath("alt/zweitalbum.py")
+
+
+def back_to_1_2_0():
+    """Zurück auf 1.2.0 und wieder vor: derselbe App-Speicher, ohne Neueinrichtung und ohne doppelte Uploads.
+    Den Besitzer des App-Speichers prüft ci/pruefen.sh, dafür braucht es Root."""
+    global app
+    old = old_app()
+    if not old:
+        return print("--  übersprungen: Der Code von 1.2.0 ist hier nicht verfügbar (kein Git-Verlauf)")
+    ready(5)
+    backup()
+    connected(dbcopy=True)
+    settled(5, "Ausgangslage")
+    tables = state("SELECT name, sql FROM sqlite_master ORDER BY name")
+    now = status()["version"]
+    for step, (code, version) in enumerate(((old, "1.2.0"), (lab.APP, now))):
+        stop(app)
+        before, asked = uploads(), len(g.log)
+        app = start(APP=code)
+        s = status()  # die Anmeldung im Browser gilt weiter
+        assert s["version"] == version and s["connected"] and s["done"] == 5 + step, s
+        post("sync")
+        until(lambda n=asked: any(p == "/drive/v3/about" for _, p in g.log[n:]) and status()["problem"] == "" and idle(), "Abgleich")
+        assert uploads() == before, "erneut hochgeladen"
+        photos(1, prefix=f"neu{step}")
+        backup()
+        post("sync")
+        settled(6 + step, f"neues Foto mit {version}")
+        fine()
+        assert not any(p == "/device/code" for _, p in g.log[asked:]), "neue Anmeldung bei Google"
+        assert state("SELECT name, sql FROM sqlite_master ORDER BY name") == tables, "Aufbau der Datenbank geändert"
+    ok("zurück auf 1.2.0 und wieder vor: gleicher Stand, nichts doppelt, keine neue Anmeldung")
+
+
 def formats():
     ready()
     for ext in "heic heif avif jxl webp png gif tiff dng cr3 nef arw raf insp mov m4v mkv 3gp mts webm avi".split():
@@ -768,8 +881,8 @@ def parser():
 
 
 ALL = [parser, broken_dumps, shrunk_list, old_dump_copied_back, nothing_silent, lost_replies, damaged_upload,
-       changed_while_uploading, big_file, killed, broken_state, google_down, quota, source_gone, other_account, other_source,
-       changes_in_drive, twin_folders, original_changed, trash_and_restore, update_from_1_1_0, formats, restore]
+       changed_while_uploading, big_file, killed, broken_state, google_down, quota, source_gone, no_permission, other_account, other_source,
+       changes_in_drive, twin_folders, original_changed, trash_and_restore, update_from_1_1_0, back_to_1_2_0, formats, restore]
 try:
     for test in ALL:
         if len(sys.argv) == 1 or test.__name__ in sys.argv[1:]:

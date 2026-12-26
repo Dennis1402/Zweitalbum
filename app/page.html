@@ -103,7 +103,7 @@ el('preset').onchange=el('layout').oninput=el('prefix').onchange=preview;
 async function search(){el('none').hidden=el('wait').hidden=true;el('save').disabled=true;el('source').disabled=true;el('source').replaceChildren(new Option('Immich wird gesucht …',''));
 let d={folders:[]};try{const r=await call('folders');if(r.ok)d=await r.json()}catch(e){}
 fill(d.folders);if(!d.folders.length){el('hand').open=true;el('none').hidden=false;
-el('none').textContent='Immich wurde nicht gefunden. Durchsucht: '+num(d.seen||0)+' Ordner in '+((d.pools||[]).join(', ')||'keinem Pool')+(d.denied?', davon '+num(d.denied)+' ohne Leserecht':'')+(d.timeout?'. Die Suche wurde nach einer Minute beendet':'')+'.'}}
+el('none').textContent='Immich wurde nicht gefunden. Durchsucht: '+num(d.seen||0)+' Ordner in '+((d.pools||[]).join(', ')||'keinem Pool')+(d.denied?', davon '+num(d.denied)+' ohne Leserecht':'')+(d.timeout?'. Die Suche wurde nach einer Minute beendet':'')+'.'+(d.advice?' '+d.advice:'')}}
 let folders=[];
 function fill(list){folders=list=[...list];if(cfg.source&&configured&&!list.some(x=>x.path===cfg.source))list.unshift({path:cfg.source,backup:1,own:1});
 el('source').replaceChildren(...list.map(x=>new Option(x.path+(x.own?'':x.backup?' (Backup vom '+new Date(x.backup*1000).toLocaleDateString('de-DE')+')':' (noch kein Backup)'),x.path)));

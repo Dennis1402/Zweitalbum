@@ -15,10 +15,10 @@ from web import Server, Web, new_code
 
 def main():
     signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
-    work.start()
     log(f"Zweitalbum {VERSION} läuft auf Port {PORT}")
     if not get("pw"):
         log(f"Einrichtungscode: {new_code()} (gilt für eine Einrichtung und bis zum nächsten Start)")
+    work.start()  # prüft als Erstes die Leserechte und meldet Probleme im Log
     Server(("0.0.0.0", PORT), Web).serve_forever()  # Container: erreichbar über den freigegebenen Port
 
 if __name__ == "__main__":

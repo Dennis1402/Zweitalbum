@@ -10,6 +10,7 @@ DRIVE = "https://www.googleapis.com/drive/v3"
 UPLOAD = "https://www.googleapis.com/upload/drive/v3/files"
 FOLDER = "application/vnd.google-apps.folder"
 MONTHS = "Januar Februar März April Mai Juni Juli August September Oktober November Dezember".split()
+HELP = "https://github.com/Dennis1402/Zweitalbum#leserechte"  # Lösungen für fehlende Leserechte
 CHUNK = 8 * 1024 * 1024
 DAY = 86400
 UPLOADS = 3  # so viele Dateien werden gleichzeitig hochgeladen

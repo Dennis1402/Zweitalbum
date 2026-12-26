@@ -6,8 +6,8 @@ from typing import Any
 import requests
 from config import CHECK_BYTES, CHUNK, DAY, DRIVE, FOLDER, HOST, UPLOAD, UPLOADS
 from drive import ApiError, Halt, Lost, Paused, change, check, find, folder, google, http, info, move, pages, paths, quoted, reserve, token
-from immich import (DumpError, Shrunk, bad, dumps_in, newest_dump, open_original, present, print_of, same_size, scan,
-                    within)
+from immich import (DumpError, Shrunk, bad, dumps_in, newest_dump, no_access, open_original, present, print_of, same_size,
+                    scan, watch_access, within)
 from store import PENDING, UNCHECKED, backup_state, get, live, lock, log, put, q, together, wake
 
 active: dict[int, str] = {}
@@ -30,9 +30,9 @@ def compare(page, seen, place, started):
         aid = (f.get("appProperties") or {}).get("immichId")
         if aid:
             found.setdefault(aid, []).append(f)
-    rows = q("SELECT rowid, id, kind, path, fid, done, md5 FROM media WHERE id IN (" + ",".join("?" * len(found)) + ")",
+    rows = q("SELECT rowid, id, kind, path, fid, done, md5, newid FROM media WHERE id IN (" + ",".join("?" * len(found)) + ")",
              *found)
-    for row, aid, kind, path, fid, done, md5 in rows:
+    for row, aid, kind, path, fid, done, md5, newid in rows:
         for f in found[aid]:
             if fid == f["id"]:
                 seen[row] = 1
@@ -46,6 +46,8 @@ def compare(page, seen, place, started):
             elif fid is None and kind == "DB":
                 q("UPDATE media SET fid=? WHERE id=?", f["id"], aid)
                 fid = f["id"]
+            elif newid == f["id"]:  # eigener, noch nicht bestätigter Upload: upload() vergleicht den Inhalt genau
+                continue
             elif fid is None and same_size(path, f.get("size")):  # Stand verloren: vorhandene Kopie übernehmen
                 fid = f["id"]
                 seen[row] = 1
@@ -337,7 +339,7 @@ def for_all(e):
         if e.status == 429 or e.status >= 500 or e.reason in RATE:
             return Halt(f"Google ist gerade überlastet oder bremst ({e.reason or e.status}). Es geht automatisch weiter.")
     if isinstance(e, (OSError, RuntimeError)) and source_gone():
-        return Halt("Der Immich-Ordner ist gerade nicht erreichbar. Ist das Dataset eingehängt?", 300)
+        return Halt(no_access() or "Der Immich-Ordner ist gerade nicht erreichbar. Ist das Dataset eingehängt?", 300)
 
 def transfer(row):
     """Sichert eine Datei und hält das Ergebnis fest. Gibt einen Halt zurück, wenn alle pausieren sollen."""
@@ -458,7 +460,7 @@ def cycle(pool, seen):
             try:
                 refresh_list(force)
             except (RuntimeError, OSError) as e:  # ohne neue Liste geht es mit der bisherigen weiter
-                trouble = explain(e)
+                trouble = isinstance(e, PermissionError) and no_access() or explain(e)
             if force:
                 active[0] = "Abgleich mit Google Drive"
                 index()
@@ -482,9 +484,16 @@ def cycle(pool, seen):
 def worker():
     os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 10)  # andere Apps auf dem TrueNAS gehen vor
     seen = {"index": 0.0, "list": 0.0}
+    looked = None
     with ThreadPoolExecutor(UPLOADS, thread_name_prefix="upload") as pool:
         while True:
             try:
+                turn = get("source"), time.time() // 300  # gleich nach dem Start, nach jedem Ordnerwechsel und alle 5 Minuten
+                if turn != looked or live["access"]:
+                    looked, closed = turn, live["access"]
+                    watch_access()
+                    if closed and not live["access"]:
+                        seen["list"] = 0.0  # Dateiliste gleich neu lesen, damit auch alte Hinweise verschwinden
                 if not (get("refresh") and get("source")) or get("paused") == "1":
                     nap(5)
                     continue

@@ -26,28 +26,45 @@ Zweitalbum läuft als App auf TrueNAS, liest die Originale direkt vom Datenträg
 
 ### Updates
 
-In `truenas.yaml` steht eine feste Version. Neues läuft deshalb erst, wenn du es willst:
+In `truenas.yaml` steht der Tag `:2` mit `pull_policy: always`. Bei jedem Start der App holt TrueNAS damit den neuesten Stand von Version 2, auch die wöchentlichen Sicherheitsupdates von Debian. Im laufenden Betrieb ändert sich nichts. **Zum Aktualisieren die App also stoppen und wieder starten**, einmal im Monat genügt normalerweise. Eine neue Hauptversion wie 3 kommt nie von selbst.
 
-1. Die neueste Version auf der [Paketseite](https://github.com/Dennis1402/Zweitalbum/pkgs/container/zweitalbum) nachsehen. Tags mit Datum wie `2.0.0-20261228` enthalten dieselbe Version mit den Sicherheitsupdates von Debian bis zu diesem Tag.
-2. In TrueNAS bei der App auf **Edit** gehen, den Tag in **beiden** `image:`-Zeilen ersetzen und speichern. TrueNAS lädt das neue Image und startet die App neu.
+**Lieber selbst entscheiden?** Dann in **beiden** `image:`-Zeilen eine feste Version eintragen:
 
-Einmal im Monat genügt normalerweise. TrueNAS meldet Updates bei einer festen Version nicht von selbst. Zurück geht es genauso mit dem vorherigen Tag, solange die erste Ziffer gleich bleibt.
+- `:2.0.0` ändert sich nie, bekommt aber auch keine Sicherheitsupdates.
+- `:2.0.0-20261228` enthält dieselbe Version mit den Updates von Debian bis zu diesem Tag. Alle Tags stehen auf der [Paketseite](https://github.com/Dennis1402/Zweitalbum/pkgs/container/zweitalbum).
+- `:2.0.0-20261228@sha256:…` startet genau dieses Image, selbst wenn jemand den Tag austauschen könnte. Die fertige Angabe steht nach jeder Veröffentlichung unter **Actions** in der Zusammenfassung des Laufs.
 
-Wer ganz sichergehen will, hängt den Digest an, zum Beispiel `:2.0.0-20261228@sha256:…`. Dann läuft genau dieses Image, selbst wenn jemand den Tag austauschen könnte. Die fertige Zeile steht nach jeder Veröffentlichung unter **Actions** in der Zusammenfassung des Laufs.
+Neues läuft dann erst, wenn du dort etwas anderes einträgst. Auf demselben Weg geht es innerhalb von Version 2 auf einen früheren Stand zurück. Was für und gegen `:2` spricht, steht in [SECURITY.md](SECURITY.md#was-du-wissen-musst).
 
 **Von Version 1 auf 2:** Den ganzen Inhalt durch die neue `truenas.yaml` ersetzen, nur den Tag zu ändern genügt nicht. Zweitalbum läuft jetzt ohne Root, und der kleine Dienst `rechte` übergibt beim Start den App-Speicher an den neuen Benutzer. Er beendet sich danach, das ist normal. Wer noch `:1` eingetragen hat, bleibt auf Version 1 und bekommt keine Updates mehr. Hast du die `volumes`-Zeile enger gefasst, übernimm sie wieder.
 
 **Nach dem Update von 1.1.0 auf 1.2.0** einmal neu mit dem Passwort anmelden. Nichts wird neu hochgeladen. Zweitalbum vergleicht im Leerlauf nach und nach alle bisherigen Sicherungen mit den Originalen, höchstens 100 GB pro Tag. Der Fortschritt steht auf der Statusseite unter „Mit dem Original verglichen“.
 
+### Zurück auf 1.2.0
+
+Einstellungen, Passwort, Google-Anmeldung und Sicherungsstand bleiben erhalten, und nichts wird neu hochgeladen: Beide Versionen verwenden dieselben Tabellen und Spalten. Nur der App-Speicher muss vorher wieder Root gehören. Version 1 läuft zwar als Root, darf aber fremde Dateien nur lesen und startet sonst nicht (`attempt to write a readonly database`).
+
+1. **Besitzer zurücksetzen:** Bei der App auf **Edit** gehen, in der YAML von Version 2 bei beiden Diensten statt `568:568` den Benutzer `0:0` eintragen (bei `rechte` in der Zeile mit `chown`, bei `zweitalbum` in der Zeile `user`) und speichern. Wer dort nach „Leserechte“ schon etwas anderes stehen hat, ersetzt das. Warten, bis die App läuft. Der Dienst `rechte` hat den App-Speicher `/data` dann an `0:0` übergeben. Meldet die App dabei „Kein Leserecht“, ist das für diesen Zwischenschritt egal.
+2. **Version 1 eintragen:** Noch einmal auf **Edit** gehen und den ganzen Inhalt durch die [`truenas.yaml` von 1.2.0](https://github.com/Dennis1402/Zweitalbum/blob/fa7a41e4c677261d9176d392f4371d5c5336ecb6/truenas.yaml) ersetzen. Dort steht `ghcr.io/dennis1402/zweitalbum:1`. Statt `:1` geht auch das feste `:1.2.0`. Hast du die `volumes`-Zeile enger gefasst, übernimm sie wieder.
+3. Auf der Statusseite steht jetzt Version 1.2.0.
+
+Hast du Schritt 1 ausgelassen und Version 1 startet nicht, ist nichts verloren: Die YAML von Version 2 wieder einfügen und bei Schritt 1 beginnen.
+
+Version 1 bekommt keine Updates mehr, auch keine Sicherheitsupdates von Debian, und kennt den Einrichtungscode nicht. Bleib deshalb nur so lange dort, wie es nötig ist. Wieder nach vorn geht es wie bei jedem Update von Version 1 auf 2: die aktuelle `truenas.yaml` einfügen, der Dienst `rechte` erledigt den Rest.
+
 ### Leserechte
 
-Zweitalbum läuft als Benutzer `568:568`. Das ist `apps`, unter dem TrueNAS auch Immich normalerweise betreibt. Meist ist deshalb nichts zu tun. Meldet die App „Kein Leserecht“ oder findet sie Immich nicht, gehören die Dateien jemand anderem. Den Besitzer zeigt in der TrueNAS-Shell `ls -ln /mnt/tank/immich` (Pfad anpassen):
+Zweitalbum läuft als Benutzer `568:568`. Das ist `apps`, unter dem TrueNAS auch Immich normalerweise betreibt. Meist ist deshalb nichts zu tun. Darf die App die Dateien nicht lesen, steht das nach dem Start im App-Log und auf der Statusseite: „Kein Leserecht für …“, zusammen mit dem Besitzer. Findet sie Immich bei der Einrichtung gar nicht erst, zeigt den Besitzer in der TrueNAS-Shell `ls -ln /mnt/tank/immich` (Pfad anpassen). Eine dieser drei Änderungen hilft. Nach dem Speichern startet die App neu und versucht nicht lesbare Dateien sofort noch einmal:
 
 | Lage | Änderung in der YAML |
 |---|---|
-| Alle Dateien gehören einem anderen Benutzer, zum Beispiel `3000:3000` | In beiden Zeilen mit `568:568` stattdessen `3000:3000` eintragen |
+| Alle Dateien gehören einem anderen Benutzer, zum Beispiel `3000:3000` | Bei beiden Diensten statt `568:568` den Benutzer `3000:3000` eintragen |
 | Nur eine Gruppe darf lesen, zum Beispiel `3001` | Beim Dienst `zweitalbum` die Zeile `group_add: ["3001"]` ergänzen |
-| Verschiedene Besitzer oder nur Root darf lesen | In beiden Zeilen `0:0` eintragen und beim Dienst `zweitalbum` die Zeile `cap_add: [DAC_READ_SEARCH]` ergänzen |
+| Verschiedene Besitzer oder nur Root darf lesen | Bei beiden Diensten statt `568:568` den Benutzer `0:0` eintragen **und** beim Dienst `zweitalbum` die Zeile `cap_add: [DAC_READ_SEARCH]` ergänzen |
+
+`568:568` steht beim Dienst `rechte` in der Zeile mit `chown` und beim Dienst `zweitalbum` in der Zeile `user`. Beide müssen gleich sein, sonst startet die App nicht und nennt den Grund im Log.
+
+`cap_add` hilft nur zusammen mit `0:0`. Bei `568:568` oder einem anderen Benutzer ohne Root ist die Zeile wirkungslos, weil Linux solche Sonderrechte beim Start nur an Root weitergibt. Umgekehrt genügt `0:0` allein auch nicht: Ohne `cap_add` darf Root im Container fremde Dateien nicht lesen.
 
 Der letzte Fall entspricht Version 1: Die App darf dann alles unter `/mnt` lesen, aber weiterhin nichts ändern. Nimm ihn nur, wenn die anderen nicht passen.
 
@@ -126,6 +143,7 @@ python3 tests/test_units.py      # Bausteine und Gleichzeitiges
 python3 tests/test_app.py        # Einrichtung und Alltag
 python3 tests/test_backup.py     # Störungen, Abstürze, beschädigte Daten, Update
 python3 tests/test_security.py   # Angriffe auf die Weboberfläche und den Dateizugriff
+python3 tests/test_ci.py         # Veröffentlichen: welche Tags sich bewegen dürfen
 python3 tests/measure.py 500000  # Zeit und Speicher bei einer großen Mediathek
 mypy                             # Typen, Einstellungen in mypy.ini
 ```
@@ -136,8 +154,10 @@ Vorschläge (Pull Requests) werden gebaut und geprüft, aber nie veröffentlicht
 |---|---|
 | `2.0.0` | genau diese Version, wird nie überschrieben |
 | `2.0.0-20261228` | dieselbe Version, an diesem Tag mit aktuellen Debian-Paketen neu gebaut, wird nie überschrieben |
-| `2`, `latest` | der jeweils neueste Stand |
+| `2` | der neueste Stand von Version 2, steht in `truenas.yaml` |
+| `latest` | der neueste Stand überhaupt |
+| `1` | letzter Stand von Version 1, wird nicht mehr verändert |
 
-Wer den Code in `app/` ändert, muss `VERSION` in `app/config.py` erhöhen und dieselbe Version in `truenas.yaml` eintragen, sonst wird nicht veröffentlicht. Dasselbe gilt, wenn es für ein Paket im Image ein Sicherheitsupdate gibt, das darin fehlt, außer Debian stuft die Lücke als „low“ oder „medium“ ein.
+Wer den Code in `app/` ändert, muss `VERSION` in `app/config.py` erhöhen, sonst wird nicht veröffentlicht. Bei einer neuen Hauptversion gehört ihr Tag auch in beide `image:`-Zeilen von `truenas.yaml`. Ein älterer Stand legt sich nie über einen neueren. Nicht veröffentlicht wird auch, wenn es für ein Paket im Image ein Sicherheitsupdate gibt, das darin fehlt, außer Debian stuft die Lücke als „low“ oder „medium“ ein.
 
 Das Grundimage ist im `Dockerfile` auf einen Digest festgelegt, Dependabot schlägt neue Stände vor. Der wöchentliche Neubau holt die Sicherheitsupdates von Debian unabhängig davon über `apt`. GitHub schaltet den wöchentlichen Lauf nach 60 Tagen ohne Aktivität ab. Er lässt sich unter **Actions** wieder einschalten.

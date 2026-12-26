@@ -2,8 +2,8 @@
 import glob, gzip, heapq, json, os, re, sqlite3, stat, time, zlib
 from datetime import datetime, timezone
 from typing import Any
-from config import DAY, HOST, MONTHS
-from store import WORK, db, get, in_photo, live, lock, log, put, q, together
+from config import DAY, HELP, HOST, MONTHS
+from store import WORK, again, db, get, in_photo, live, lock, log, put, q, together
 
 PARTS = {"upload", "uploads", "library", "thumbs", "profile", "encoded-video", "video", "backups"}
 
@@ -15,7 +15,10 @@ def named(dump):
             return datetime.strptime(m[1], "%Y%m%dT%H%M%S").timestamp() if m[1] else int(m[2]) / 1000
     except (ValueError, OverflowError):
         pass
-    return os.path.getmtime(dump)
+    try:
+        return os.path.getmtime(dump)
+    except OSError:  # gerade gelöscht oder nicht lesbar: zählt als ältestes, statt die ganze Suche abzubrechen
+        return 0
 
 def made(dump):
     """Alter eines Datenbank-Backups. Die Dateizeit ist genauer, weil im Namen die Zeitzone fehlt."""
@@ -36,6 +39,67 @@ def same_size(path, size):
 def shown(p):
     return "/mnt" + p[len(HOST):]
 
+ADVICE = "Lösungen stehen in der Anleitung unter „Leserechte“: " + HELP
+
+def barrier(p, need):
+    """Der Ordner oder die Datei auf dem Weg zu p, an der das Leserecht fehlt. None, wenn alles lesbar ist oder p fehlt."""
+    try:
+        os.stat(p)
+    except PermissionError:  # schon ein Ordner darüber ist gesperrt
+        up = os.path.dirname(p)
+        return barrier(up, os.X_OK) or up
+    except OSError:
+        return None
+    return None if os.access(p, need) else p
+
+def needed():
+    """Was Zweitalbum lesen können muss: Bezeichnung, Pfad und nötiges Recht. Bei Fotos genügt eine Stichprobe."""
+    base = get("source")
+    if not base:
+        yield "/mnt", HOST, os.R_OK | os.X_OK
+        return
+    for folder in ("", "/library", "/upload", "/uploads", "/encoded-video", "/video"):
+        yield "den Immich-Ordner", base + folder, os.X_OK
+    dumps = get("dumps") or base + "/backups"
+    yield "die Datenbank-Backups von Immich", dumps, os.R_OK | os.X_OK
+    for dump in dumps_in(dumps)[-1:]:
+        yield "die Datenbank-Backups von Immich", dump, os.R_OK
+    # Dateien, die schon einmal nicht lesbar waren, und die neuesten
+    sample = "SELECT path FROM media WHERE gone=0 AND kind<>'DB' "
+    for (path,) in (q(sample + "AND error IS NOT NULL AND (error LIKE 'Kein Leserecht%' OR error LIKE 'Externe Bibliothek%') LIMIT 5")
+                    + q(sample + "ORDER BY rowid DESC LIMIT 5")):
+        if path.startswith("ext:/mnt/") and not path.startswith("ext:/mnt/.ix-apps/") and ".." not in path.split("/"):
+            yield "eine externe Bibliothek von Immich", HOST + path.removeprefix("ext:/mnt"), os.R_OK
+            continue
+        try:
+            yield "Originale von Immich", local(path)[0], os.R_OK
+        except RuntimeError:  # falscher oder fehlender Pfad, das steht bei der Datei selbst
+            pass
+
+def no_access():
+    """Klare Meldung, wenn Zweitalbum die Dateien von Immich nicht lesen darf, sonst None. Sie steht auch im App-Log und
+    nennt deshalb nur Benutzernummern und Rechte, keine Pfade."""
+    for what, p, need in needed():
+        closed = barrier(p, need)
+        if closed:
+            try:
+                st = os.stat(closed)
+                owner = f"der Besitzer ist {st.st_uid}:{st.st_gid} mit den Rechten {stat.S_IMODE(st.st_mode):03o}"
+            except OSError:
+                owner = "der Besitzer ist nicht erkennbar"
+            return f"Kein Leserecht für {what}: Zweitalbum läuft als {os.getuid()}:{os.getgid()}, {owner}. {ADVICE}"
+    return None
+
+def watch_access():
+    """Hält für Log und Statusseite fest, ob Immich lesbar ist. Ins Log kommt nur, was sich geändert hat."""
+    before, now = live["access"], no_access()
+    live["access"] = now
+    if now and now != before:
+        log(now)
+    elif before and not now:
+        log("Die Dateien von Immich sind wieder lesbar.")
+        again()
+
 def entry(d, dumps_dir=None):
     dumps_dir = dumps_dir or d + "/backups"
     dumps = dumps_in(dumps_dir)
@@ -51,8 +115,8 @@ def detect():
         seen += 1
         try:
             subs = [e.name for e in os.scandir(d) if e.is_dir(follow_symlinks=False)]
-        except OSError:
-            denied += 1
+        except OSError as e:
+            denied += isinstance(e, PermissionError)
             continue
         if len(PARTS & set(subs)) >= 3 and {"upload", "uploads", "library"} & set(subs):
             roots.append(d)
@@ -78,7 +142,11 @@ def detect():
         pools = sorted(e.name for e in os.scandir(HOST) if e.is_dir() and not e.name.startswith("."))
     except OSError:
         pools = []
-    return {"folders": live["folders"], "seen": seen, "denied": denied, "pools": pools, "timeout": bool(todo)}
+    advice = ""
+    if not found and denied:
+        advice = f"Zweitalbum läuft als {os.getuid()}:{os.getgid()}. {ADVICE}"
+        log(f"Immich nicht gefunden, {denied} Ordner ohne Leserecht. {advice}")
+    return {"folders": live["folders"], "seen": seen, "denied": denied, "pools": pools, "timeout": bool(todo), "advice": advice}
 
 def add_folder(path):
     """Prüft einen von Hand eingetragenen Immich-Ordner."""
@@ -86,6 +154,8 @@ def add_folder(path):
     d = os.path.realpath(HOST + path.removeprefix("/mnt"))
     if not path.startswith("/mnt/") or not d.startswith(os.path.realpath(HOST) + "/"):
         raise ValueError("Der Pfad muss mit /mnt/ beginnen, zum Beispiel /mnt/tank/immich/data.")
+    if barrier(d, os.R_OK | os.X_OK):
+        raise RuntimeError(f"Zweitalbum läuft als {os.getuid()}:{os.getgid()} und darf diesen Ordner nicht lesen. {ADVICE}")
     if not os.path.isdir(d):
         raise ValueError("Diesen Ordner gibt es nicht. Achte auf Groß- und Kleinschreibung.")
     d = HOST + d[len(os.path.realpath(HOST)):]
@@ -261,11 +331,12 @@ def print_of(dump):
 
 def newest_dump():
     """Das neueste Datenbank-Backup, das nicht schon als unbrauchbar bekannt ist."""
-    dumps = dumps_in(get("dumps") or get("source") + "/backups")
+    place = get("dumps") or get("source") + "/backups"
+    dumps = dumps_in(place)
     if not dumps:
-        raise RuntimeError("Immich hat noch kein Datenbank-Backup erstellt. Sobald eines da ist, geht es hier automatisch los"
+        raise RuntimeError(barrier(place, os.R_OK | os.X_OK) and no_access() or "Immich hat noch kein Datenbank-Backup erstellt. Sobald eines da ist, geht es hier automatisch los"
                            " (normalerweise nachts um 2 Uhr).")
-    usable = [d for d in dumps if bad.get(d, (None, ""))[0] != print_of(d)]
+    usable = [d for d in dumps if d not in bad or bad[d][0] != print_of(d)]
     if not usable:
         raise RuntimeError("Keines der Datenbank-Backups von Immich ist lesbar. " + bad[dumps[-1]][1])
     return usable[-1]
@@ -297,7 +368,8 @@ def scan(dump):
     finally:
         work.close()
     if sample and not any(map(present, sample)):
-        raise RuntimeError("Im gewählten Immich-Ordner fehlen die Fotos. Bitte in den Einstellungen einen anderen wählen.")
+        raise RuntimeError(no_access() or
+                           "Im gewählten Immich-Ordner fehlen die Fotos. Bitte in den Einstellungen einen anderen wählen.")
     with lock:
         db.execute("ATTACH DATABASE ? AS liste", (WORK,))
         try:
