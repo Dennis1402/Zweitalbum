@@ -30,9 +30,9 @@ In `truenas.yaml` steht der Tag `:2` mit `pull_policy: always`. Bei jedem Start 
 
 **Lieber selbst entscheiden?** Dann in **beiden** `image:`-Zeilen eine feste Version eintragen:
 
-- `:2.0.0` ändert sich nie, bekommt aber auch keine Sicherheitsupdates.
-- `:2.0.0-20261228` enthält dieselbe Version mit den Updates von Debian bis zu diesem Tag. Alle Tags stehen auf der [Paketseite](https://github.com/Dennis1402/Zweitalbum/pkgs/container/zweitalbum).
-- `:2.0.0-20261228@sha256:…` startet genau dieses Image, selbst wenn jemand den Tag austauschen könnte. Die fertige Angabe steht nach jeder Veröffentlichung unter **Actions** in der Zusammenfassung des Laufs.
+- `:2.1.0` ändert sich nie, bekommt aber auch keine Sicherheitsupdates.
+- `:2.1.0-20261228` enthält dieselbe Version mit den Updates von Debian bis zu diesem Tag. Alle Tags stehen auf der [Paketseite](https://github.com/Dennis1402/Zweitalbum/pkgs/container/zweitalbum).
+- `:2.1.0-20261228@sha256:…` startet genau dieses Image, selbst wenn jemand den Tag austauschen könnte. Die fertige Angabe steht nach jeder Veröffentlichung unter **Actions** in der Zusammenfassung des Laufs.
 
 Neues läuft dann erst, wenn du dort etwas anderes einträgst. Auf demselben Weg geht es innerhalb von Version 2 auf einen früheren Stand zurück. Was für und gegen `:2` spricht, steht in [SECURITY.md](SECURITY.md#was-du-wissen-musst).
 
@@ -67,6 +67,26 @@ Zweitalbum läuft als Benutzer `568:568`. Das ist `apps`, unter dem TrueNAS auch
 `cap_add` hilft nur zusammen mit `0:0`. Bei `568:568` oder einem anderen Benutzer ohne Root ist die Zeile wirkungslos, weil Linux solche Sonderrechte beim Start nur an Root weitergibt. Umgekehrt genügt `0:0` allein auch nicht: Ohne `cap_add` darf Root im Container fremde Dateien nicht lesen.
 
 Der letzte Fall entspricht Version 1: Die App darf dann alles unter `/mnt` lesen, aber weiterhin nichts ändern. Nimm ihn nur, wenn die anderen nicht passen.
+
+### Logo in TrueNAS
+
+In der App-Liste von TrueNAS steht bei Zweitalbum nur das allgemeine TrueNAS-Logo. Das ist bei allen Apps so, die über **Install via YAML** installiert werden: TrueNAS liest aus `truenas.yaml` kein Symbol, sondern trägt sein eigenes in eine Datei auf dem NAS ein. Dort lässt es sich austauschen. Das ist reine Optik und keine offizielle Einstellung von TrueNAS.
+
+1. In der TrueNAS-Shell diesen Befehl einfügen. Er ändert nur die Zeile mit dem Symbol:
+
+   ```
+   sudo python3 -c 'import sys,yaml; p="/mnt/.ix-apps/app_configs/zweitalbum/metadata.yaml"; d=yaml.safe_load(open(p)); d["metadata"]["icon"]=sys.argv[1]; s=yaml.safe_dump(d); open(p,"w").write(s)' "https://raw.githubusercontent.com/Dennis1402/Zweitalbum/main/app/icon.svg"
+   ```
+
+2. Bei der App auf **Edit** gehen und ohne Änderung speichern. Erst dabei übernimmt TrueNAS das Symbol in die App-Liste. Die App startet einmal neu. Danach die Seite im Browser neu laden.
+
+**Ohne Internet:** Das Bild lädt der Browser, nicht das NAS. Hat er keinen Zugriff auf GitHub, das Logo direkt als Base64-Daten-URI eintragen. In Schritt 1 dafür die Adresse am Ende samt Anführungszeichen ersetzen, die App muss dabei laufen und liefert das Logo selbst:
+
+```
+"data:image/svg+xml;base64,$(curl -fsS http://127.0.0.1:30490/icon.svg | base64 -w0)"
+```
+
+Heißt die App nicht `zweitalbum`, den Namen im Pfad anpassen. Updates und **Edit** behalten das Logo, nach einer Neuinstallation ist beides noch einmal nötig.
 
 ## Google-Zugang (einmalig, kostenlos)
 
@@ -152,8 +172,8 @@ Vorschläge (Pull Requests) werden gebaut und geprüft, aber nie veröffentlicht
 
 | Tag | Bedeutung |
 |---|---|
-| `2.0.0` | genau diese Version, wird nie überschrieben |
-| `2.0.0-20261228` | dieselbe Version, an diesem Tag mit aktuellen Debian-Paketen neu gebaut, wird nie überschrieben |
+| `2.1.0` | genau diese Version, wird nie überschrieben |
+| `2.1.0-20261228` | dieselbe Version, an diesem Tag mit aktuellen Debian-Paketen neu gebaut, wird nie überschrieben |
 | `2` | der neueste Stand von Version 2, steht in `truenas.yaml` |
 | `latest` | der neueste Stand überhaupt |
 | `1` | letzter Stand von Version 1, wird nicht mehr verändert |

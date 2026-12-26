@@ -127,6 +127,7 @@ def bundled(name):
 
 PAGE = bundled("page.html").decode()
 ICONS = {"/icon.svg": ("image/svg+xml", bundled("icon.svg")), "/icon.png": ("image/png", bundled("icon.png"))}
+ICONS["/favicon.ico"] = ICONS["/icon.png"]  # fragen Browser und Lesezeichen von selbst ab, auch ohne SVG-Unterstützung
 
 def inline(tag):
     """Prüfsumme des eingebetteten Skripts oder Stils: Der Browser führt nur genau diesen Inhalt aus."""

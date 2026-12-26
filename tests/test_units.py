@@ -3,6 +3,7 @@ Aufruf: python3 tests/test_units.py"""
 import ast
 import itertools
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -94,6 +95,21 @@ def modules():
     finally:
         p.kill()
     ok("Aufteilung in Module, Start wie im Image")
+
+
+def page():
+    """Jede Kennung gibt es genau einmal, und Skript, Beschriftungen und Hinweise zeigen nur auf vorhandene."""
+    with open(f"{APP_DIR}/page.html", encoding="utf-8") as f:
+        text = f.read()
+    markup, script = text.split("<script>")
+    ids = re.findall(r'\sid="([^"]+)"', markup)
+    assert len(ids) == len(set(ids)), "Kennung doppelt"
+    used = set(re.findall(r"\b(?:el|say|draw|list)\('(\w+)'", script)) | set(re.findall(r'href="#(\w+)"', markup))
+    labels = set(re.findall(r'<label for="(\w+)"', markup))
+    described = {i for x in re.findall(r'aria-describedby="([^"]+)"', markup) for i in x.split()}
+    assert not (used | labels | described) - set(ids), (used | labels | described) - set(ids)
+    assert set(re.findall(r'<(?:input|select) id="(\w+)"', markup)) == labels, "Feld ohne Beschriftung"
+    ok("Oberfläche: Kennungen eindeutig, jedes Feld beschriftet")
 
 
 def foreign_storage():
@@ -438,7 +454,7 @@ def same_names():
     ok("gleichnamige Ordner: die Wahl hängt nicht von der Reihenfolge ab")
 
 
-ALL = [modules, foreign_storage, unreadable_immich, disconnect_while_polling, late_access_token, backups_in_parallel, clicks_while_working, same_names]
+ALL = [modules, page, foreign_storage, unreadable_immich, disconnect_while_polling, late_access_token, backups_in_parallel, clicks_while_working, same_names]
 for test in ALL:
     if len(sys.argv) == 1 or test.__name__ in sys.argv[1:]:
         test()

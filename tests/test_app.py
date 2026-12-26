@@ -36,8 +36,11 @@ try:
     page = requests.get(URL, timeout=5)
     assert "default-src 'none'" in page.headers["Content-Security-Policy"] and page.headers["X-Frame-Options"] == "DENY"
     assert "Python" not in page.headers["Server"]
-    for icon, start_bytes in (("icon.svg", b"<svg"), ("icon.png", b"\x89PNG")):
-        assert requests.get(URL + icon, timeout=5).content.startswith(start_bytes)
+    for icon, kind, start_bytes in (("icon.svg", "image/svg+xml", b"<svg"), ("icon.png", "image/png", b"\x89PNG"),
+                                    ("favicon.ico", "image/png", b"\x89PNG")):
+        r = requests.get(URL + icon, timeout=5)
+        assert r.ok and r.content.startswith(start_bytes) and r.headers["Content-Type"] == kind, icon
+        assert r.headers["X-Content-Type-Options"] == "nosniff" and "default-src 'none'" in r.headers["Content-Security-Policy"]
     assert requests.get(URL + "api/folders", timeout=5).status_code == 403
     assert web.get(URL + "api/status", timeout=5).status_code == 401 and setup().status_code == 401
     unlock()

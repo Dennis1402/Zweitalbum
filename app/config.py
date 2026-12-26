@@ -1,7 +1,7 @@
 """Feste Werte und Einstellungen aus der Umgebung."""
 import mimetypes, os
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 HOST = os.environ.get("HOST_DIR", "/host")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8090"))
