@@ -222,6 +222,7 @@ class Google(BaseHTTPRequestHandler):
         i = new_id()
         state["folders"] = state.get("folders", 0) + 1
         x["parents"] = ["ROOT" if y == "root" else y for y in x["parents"]]
+        x["createdTime"] = f"2026-01-01T00:00:00.{state['n']:06}Z"
         drive[i] = x
         self.out(200, {"id": i})
 

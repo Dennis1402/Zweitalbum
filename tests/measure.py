@@ -73,33 +73,36 @@ class Drive:
 def step(work, n, name):
     """Läuft in einem eigenen Prozess, damit der Spitzenwert des Speichers stimmt."""
     os.environ.update(HOST_DIR=work + "/mnt", DATA_DIR=work + "/data")
-    app = {"__file__": APP, "__name__": "messung"}
-    with open(APP, encoding="utf-8") as f:
-        exec(compile(f.read().split("signal.signal(")[0], APP, "exec"), app)
-    app["live"].update(token="t", exp=9e12)
-    app["http"] = Drive(n, app["FOLDER"])
+    sys.path.insert(0, os.path.dirname(os.path.abspath(APP)))
+    import drive
+    import immich
+    import store
+    import sync
+    import web
+    store.live.update(token="t", exp=9e12)
+    drive.http = sync.http = Drive(n, drive.FOLDER)
     for k, v in (("source", work + "/mnt/p/immich"), ("layout", "{typ}/{jahr}"), ("refresh", "r"), ("account", "A")):
-        app["put"](k, v)
+        store.put(k, v)
     begin, value = time.time(), None
     if name in ("Einlesen", "Erneut"):
-        app["scan"](app["newest_dump"]())
+        immich.scan(immich.newest_dump())
         if name == "Einlesen":  # alles als vor einem Tag gesichert eintragen, wie nach einem Update von 1.1.0
             begin -= time.time()
-            app["q"]("UPDATE media SET done=?, fid='drive-file-id-'||printf('%020d', CAST(substr(id,1,8) AS INT)),"
+            store.q("UPDATE media SET done=?, fid='drive-file-id-'||printf('%020d', CAST(substr(id,1,8) AS INT)),"
                      " place=folder||'/'||name", time.time() - 90000)
             begin += time.time()
     elif name in ("Neu gemerkt", "Abgleich"):
-        app["index"]()
+        sync.index()
     else:
-        app["status"]()
-        app["live"]["counts"] = None
+        web.status()
+        store.live["counts"] = None
         begin = time.time()
-        app["status"]()
+        web.status()
         value = (time.time() - begin) * 1000
         begin = time.time()
-        for query in (app["PENDING"] + " AND next<9e12 ORDER BY tries, taken LIMIT 60", app["UNCHECKED"] + "checked<0 LIMIT 20"):
-            app["q"]("SELECT id FROM media WHERE " + query)
-    total, done, known = app["q"]("SELECT COUNT(*), COUNT(done), COUNT(md5) FROM media")[0]
+        for query in (store.PENDING + " AND next<9e12 ORDER BY tries, taken LIMIT 60", store.UNCHECKED + "checked<0 LIMIT 20"):
+            store.q("SELECT id FROM media WHERE " + query)
+    total, done, known = store.q("SELECT COUNT(*), COUNT(done), COUNT(md5) FROM media")[0]
     assert (total, done) == (n, n) and known == (0 if name in ("Einlesen", "Erneut") else n), (total, done, known)
     print(json.dumps({"s": round(time.time() - begin, 2), "mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024,
                       "status": value, "db": os.path.getsize(work + "/data/state.db") // 2**20}))

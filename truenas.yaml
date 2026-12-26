@@ -1,17 +1,35 @@
 # Zweitalbum: sichert Immich nach Google Drive
 # TrueNAS: Apps > Discover Apps > drei Punkte neben "Custom App" > Install via YAML
 # Unverändert einfügen, danach http://TRUENAS-IP:30490 öffnen und dort alles einrichten.
+# Updates: In beiden image-Zeilen dieselbe neue Version eintragen, siehe README.
+# Kein Leserecht auf Immich? In beiden Zeilen mit 568:568 den Besitzer der Immich-Dateien eintragen, siehe README.
 x-portals:
   - {name: Web UI, scheme: http, host: 0.0.0.0, port: 30490, path: /}
 services:
+  rechte:  # läuft beim Start kurz vorab und übergibt den App-Speicher an den Benutzer der App, sieht aber keine Fotos
+    image: ghcr.io/dennis1402/zweitalbum:2.0.0
+    pull_policy: missing
+    restart: "no"
+    user: "0:0"
+    entrypoint: [chown, -hR, "568:568", /data]
+    healthcheck: {disable: true}
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 10
+    volumes: ["data:/data"]
   zweitalbum:
-    image: ghcr.io/dennis1402/zweitalbum:1
-    pull_policy: always  # holt bei jedem Start die neueste Version
+    image: ghcr.io/dennis1402/zweitalbum:2.0.0
+    pull_policy: missing  # feste Version: Neues kommt nur, wenn du es hier einträgst
+    depends_on: {rechte: {condition: service_completed_successfully}}
     restart: unless-stopped
+    user: "568:568"  # kein Root und keine Sonderrechte
     read_only: true
     tmpfs: ["/tmp:size=64m,noexec,nosuid"]
     cap_drop: [ALL]
-    cap_add: [DAC_READ_SEARCH]  # darf Dateien lesen, nicht ändern
     security_opt: ["no-new-privileges:true"]
     mem_limit: 1g
     pids_limit: 100

@@ -36,6 +36,10 @@ dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:.55rem 1
 <form id="login" hidden><section><label>Passwort<input id="lpw" type="password" autocomplete="current-password" required></label></section>
 <button>Anmelden</button><p id="lmsg" class="bad" role="alert"></p></form>
 
+<form id="first" hidden autocomplete="off"><section><h2>Zweitalbum einrichten</h2><label>Einrichtungscode<input id="scode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK" required></label>
+<p class="dim">Der Code steht im App-Log: in TrueNAS unter Apps auf „zweitalbum“ tippen, dann unter Workloads beim Container „zweitalbum“ das Log öffnen. So kann niemand sonst in deinem Netz die App für sich einrichten.</p></section>
+<button>Weiter</button><p id="smsg" class="bad" role="alert"></p></form>
+
 <form id="setup" hidden autocomplete="off">
 <section><h2>Immich</h2>
 <label>Immich-Ordner<select id="source"></select></label>
@@ -61,7 +65,7 @@ dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:.55rem 1
 <section><h2>Schutz dieser Seite</h2>
 <label id="oldl">Bisheriges Passwort<input id="old" type="password" autocomplete="current-password"><small>Nur nötig, wenn du das Passwort änderst</small></label>
 <label><span id="pwl">Passwort festlegen</span><input id="password" type="password" autocomplete="new-password"><small>Mindestens 10 Zeichen</small></label>
-<details id="tight"><summary>Dateizugriff einschränken (optional)</summary><p>Damit sie Immich selbst findet, darf die App alles unter /mnt lesen. Jetzt reicht weniger: Ersetze in TrueNAS über „Edit“ die Zeile, die mit „volumes: ["data:/data"“ beginnt, durch diese. Externe Bibliotheken brauchen je einen weiteren Eintrag.</p><p><code id="mounts"></code></p></details></section>
+<details id="tight"><summary>Dateizugriff einschränken (optional)</summary><p>Damit sie Immich selbst findet, darf die App alles unter /mnt lesen. Jetzt reicht weniger: Ersetze in TrueNAS über „Edit“ die Zeile, in der „/mnt:/host:ro“ steht, durch diese. Externe Bibliotheken brauchen je einen weiteren Eintrag.</p><p><code id="mounts"></code></p></details></section>
 <button id="save">Speichern und starten</button><button type="button" class="q" id="cancel">Abbrechen</button><button type="button" class="t" id="unlink">Google-Konto trennen</button>
 <p id="msg" class="bad" role="alert"></p></form>
 
@@ -89,7 +93,7 @@ const el=i=>document.getElementById(i),num=n=>n.toLocaleString('de-DE'),when=t=>
 const gb=n=>num(Math.round(n/1e8)/10)+' GB';
 let editing=false,cfg={},configured=false;
 const L=[['{typ}/{jahr}/{monat}-{monatsname}','Fotos und Videos, Jahr, Monat'],['{jahr}/{monat}-{monatsname}','Jahr, Monat (Fotos und Videos zusammen)'],['{typ}/{jahr}','Fotos und Videos, Jahr'],['{typ}/{jahr}/{monat}-{monatsname}/{tag}','Fotos und Videos, Jahr, Monat, Tag'],['{benutzer}/{typ}/{jahr}/{monat}-{monatsname}','Benutzer, Fotos und Videos, Jahr, Monat'],['{jahr}-{monat}','Ein Ordner je Monat'],['','Eigene Vorlage']];
-function show(id){for(const x of ['login','setup','main','locked'])el(x).hidden=x!==id}
+function show(id){for(const x of ['login','first','setup','main','locked'])el(x).hidden=x!==id}
 async function post(a,b){try{const r=await call(a,b||{}),d=await r.json();if(d.key)keep(d.key);
 return r.ok?'':d.error}catch(e){return 'Die App antwortet nicht.'}}
 function preview(){const p=el('preset').value;el('own').hidden=!!p;if(p)el('layout').value=p;
@@ -126,8 +130,9 @@ for(const k of ['password','old','source','layout','cid','secret'])b[k]=el(k).va
 el('save').disabled=true;const err=await post('setup',b);el('save').disabled=false;el('msg').textContent=err;if(err)return;
 editing=false;await act('connect')};
 el('login').onsubmit=async e=>{e.preventDefault();const err=await post('login',{password:el('lpw').value});el('lmsg').textContent=err;if(!err){el('lpw').value='';load()}};
+el('first').onsubmit=async e=>{e.preventDefault();const err=await post('code',{code:el('scode').value});el('smsg').textContent=err;if(!err){el('scode').value='';load()}};
 el('cancel').onclick=()=>{editing=false;load()};
-el('unlink').onclick=async()=>{await post('disconnect');editing=false;load()};
+el('unlink').onclick=async()=>{if(!confirm('Google-Konto wirklich trennen?\n\nNeue Fotos werden erst wieder gesichert, wenn du dich neu verbindest. Bereits Gesichertes bleibt in Google Drive.'))return;await post('disconnect');editing=false;load()};
 let actErr='';
 async function act(a){actErr=await post(a);await load()}
 for(const a of ['connect','toggle','sync','ack','logout','accept'])el(a).onclick=()=>act(a);
@@ -135,7 +140,7 @@ el('ack2').onclick=()=>act('ack');
 const list=(id,a)=>el(id).replaceChildren(...a.map(t=>Object.assign(document.createElement('p'),{textContent:t})));
 el('settings').onclick=openSetup;
 async function load(){if(editing)return;let r,d;try{r=await call('status');d=await r.json();if(d.key)keep(d.key)}catch(e){el('problem').textContent='Die App antwortet nicht.';return}
-if(editing)return;if(r.status===401)return show('login');if(r.status===403){el('why').textContent=d.error;return show('locked')}
+if(editing)return;if(r.status===401)return show(d.setup?'first':'login');if(r.status===403){el('why').textContent=d.error;return show('locked')}
 cfg=d.cfg;configured=d.configured;el('unlink').hidden=!d.connected;if(!configured)return openSetup();show('main');
 el('code').hidden=!d.login;if(d.login){el('link').href=el('link').textContent=d.login.url;el('usercode').textContent=d.login.code}
 el('notice').hidden=!d.notice;el('off').hidden=d.connected||!!d.login;

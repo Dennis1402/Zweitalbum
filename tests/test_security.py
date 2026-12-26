@@ -5,6 +5,7 @@ import http.server
 import json
 import os
 import re
+import shutil
 import socket
 import ssl
 import subprocess
@@ -60,6 +61,54 @@ def wire(data, wait=5):
             return s.recv(65536).decode("latin-1").split("\r\n")[0]
         except (TimeoutError, ConnectionError):
             return "keine Antwort"
+
+
+def setup_code():
+    global app
+    if app:
+        lab.stop(app)
+    if os.path.exists("data"):
+        shutil.rmtree("data")
+    web.forget()
+    app = lab.start()
+    code, visitor = lab.printed_code(), device("127.0.0.12")
+    r = visitor.get(URL + "api/status", timeout=9)
+    assert r.status_code == 401 and r.json() == {"error": "Bitte gib den Einrichtungscode aus dem App-Log ein.", "setup": True}
+    assert "Set-Cookie" not in r.headers and code not in visitor.get(URL, timeout=9).text
+    assert visitor.get(URL + "api/folders", timeout=9).status_code == 401
+    for action in ("setup", "folder", "connect", "disconnect", "toggle", "sync", "accept", "ack", "logout"):
+        r = visitor.post(URL + "api/" + action, json={"password": PASSWORD, "path": "/mnt/tank", "code": code}, timeout=9)
+        assert r.status_code == 401, action
+    assert state("SELECT COUNT(*) FROM kv WHERE k IN ('pw','source','cid','secret','refresh')") == [(0,)]
+    bad = [None, "", "AAAAA-AAAAA", code[:-1], code + "A", ["x"], "ä" * 10]
+    answers = [visitor.post(URL + "api/code", json={"code": x}, timeout=9) for x in bad]
+    assert [r.status_code for r in answers] == [401] * 5 + [429] * 2 and not any("key" in r.json() for r in answers)
+    assert visitor.post(URL + "api/code", json={"code": code}, timeout=9).status_code == 429, "Raten wird gebremst"
+    r = web.post(URL + "api/code", json={"code": code}, headers={"Host": "boese.example"}, timeout=9)
+    assert r.status_code == 403 and "IP-Adresse" in r.json()["error"]
+    assert web.post(URL + "api/code", json={"code": code}, headers={"X-App": None}, timeout=9).status_code == 403
+    assert post("code", code=f" {code.lower().replace('-', ' ')} ").ok, "Schreibweise ist egal"
+    assert not status()["configured"]
+    other = device("127.0.0.13")  # auch mit Code nur ein Browser zur selben Zeit
+    assert other.post(URL + "api/code", json={"code": code}, timeout=9).status_code == 403
+    assert code not in json.dumps(state("SELECT k, v FROM kv")) and code.replace("-", "") not in json.dumps(state("SELECT k, v FROM kv"))
+    lab.stop(app)
+    app = lab.start()
+    assert lab.printed_code() != code and web.get(URL + "api/status", timeout=9).status_code == 401, "neuer Start, neuer Code"
+    assert post("code", code=code).status_code == 401
+    code = lab.printed_code()
+    connected()
+    late = device("127.0.0.14")
+    assert late.post(URL + "api/code", json={"code": code}, timeout=9).status_code == 400, "Code gilt nur einmal"
+    r = late.get(URL + "api/status", timeout=9)
+    assert r.status_code == 401 and not r.json()["setup"]
+    with open("app.log", encoding="utf-8") as f:
+        before = f.read().count("Einrichtungscode")
+    lab.stop(app)
+    app = lab.start()
+    with open("app.log", encoding="utf-8") as f:
+        assert f.read().count("Einrichtungscode") == before, "nach der Einrichtung gibt es keinen Code mehr"
+    ok("Ersteinrichtung nur mit dem Einmalcode aus dem App-Log")
 
 
 def takeover():
@@ -298,7 +347,7 @@ def only_google():
                 "https://www.googleapis.com@boese.example/", "https://www.googleapis.com:444/", "https://user:x@www.googleapis.com/",
                 "https://169.254.169.254/", "file:///etc/passwd", "https://googleapis.com/", "//www.googleapis.com/", ""):
         try:
-            a["Google"]().get(url, timeout=1)
+            a.drive.Google().get(url, timeout=1)
         except RuntimeError as e:
             assert "Unerwartete Adresse" in str(e)
             continue
@@ -320,9 +369,9 @@ def only_google():
         fake.trust_env = False
         assert lab.ORIGINAL(fake, "GET", "https://www.googleapis.com/x", verify="tls.crt", timeout=5).ok, "der Aufbau stimmt nicht"
         lab.stray.clear()
-        a["Google"]().post("https://www.googleapis.com/x", data="geheim", timeout=5)
+        a.drive.Google().post("https://www.googleapis.com/x", data="geheim", timeout=5)
     except requests.exceptions.SSLError as e:
-        assert "nicht vertrauenswürdig" in a["explain"](e)
+        assert "nicht vertrauenswürdig" in a.sync.explain(e)
     else:
         raise AssertionError("fremdes Zertifikat angenommen")
     finally:
@@ -350,7 +399,7 @@ def no_traces():
     ok("keine Geheimnisse in Antworten, nach dem Trennen auch nicht auf dem Datenträger")
 
 
-ALL = [takeover, brute_force, stolen_session, foreign_pages, odd_requests, slow_connections, links, only_google, no_traces]
+ALL = [setup_code, takeover, brute_force, stolen_session, foreign_pages, odd_requests, slow_connections, links, only_google, no_traces]
 try:
     for test in ALL:
         if len(sys.argv) == 1 or test.__name__ in sys.argv[1:]:

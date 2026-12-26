@@ -541,6 +541,46 @@ def changes_in_drive():
     ok("Umbenennen, Verschieben, Bearbeiten und Löschen in Drive")
 
 
+def twin_folders():
+    """Drive erlaubt gleichnamige Ordner nebeneinander. Es gilt immer der älteste, egal in welcher Reihenfolge Google sie nennt."""
+    kind = "application/vnd.google-apps.folder"
+    ready(3, 500)
+    backup()
+    connected()
+    settled(3, "drei Dateien")
+    aged()
+    before = uploads()
+    with g.guard:
+        first = next(i for i, x in g.drive.items() if x["name"] == "Fotos")
+        top = g.drive[first]["parents"]
+        # der jüngere Doppelgänger steht in der Liste hinten, der ältere eines anderen Ordners auch
+        g.drive["jung"] = {"name": "Fotos", "parents": top, "mimeType": kind, "createdTime": "2026-02-01T00:00:00.000Z"}
+        g.drive["jahr"] = {"name": "2024", "parents": ["jung"], "mimeType": kind, "createdTime": "2020-01-01T00:00:00.000Z"}
+        year = next(i for i, x in g.drive.items() if x["name"] == "2024" and x["parents"] == [first])
+        g.drive["alt"] = {"name": "03-März", "parents": [year], "mimeType": kind, "createdTime": "2019-01-01T00:00:00.000Z"}
+    asset("neu", "neu.jpg", "IMAGE", DAY, "/data/upload/u1/neu.jpg", b"neu" * 99)
+    backup()
+    post("sync")
+    settled(4, "neue Datei trotz doppelter Ordner")
+    assert g.copies("neu")[0]["parents"] == ["alt"], g.copies("neu")
+    assert uploads() == before + 1, "Doppelte Ordner dürfen nichts erneut hochladen"
+    hint = " ".join(status()["hints"])
+    assert "Immich Backup/Fotos, Immich Backup/Fotos/2024/03-März" in hint, hint
+    fine()
+    with g.guard:
+        del g.drive["jung"], g.drive["jahr"]
+        for x in g.drive.values():
+            if x["name"].startswith("p"):
+                x["parents"] = ["alt"]
+        for i in [i for i, x in g.drive.items() if x["name"] == "03-März" and i != "alt"]:
+            del g.drive[i]
+    post("sync")
+    until(lambda: status()["hints"] == [] and idle(), "Hinweis verschwindet nach dem Aufräumen")
+    settled(4, "aufgeräumt")
+    assert uploads() == before + 1
+    ok("gleichnamige Ordner in Drive: immer der älteste, mit Hinweis und ohne erneutes Hochladen")
+
+
 def original_changed():
     ready(2)
     asset("ext", "ext.jpg", "IMAGE", DAY, "/mnt/tank/fotos/ext.jpg", b"erste Fassung" * 50, library="L")
@@ -651,9 +691,11 @@ def restore():
     asset("doppelt", "p0-kopie.jpg", "IMAGE", DAY, "/data/upload/u2/kopie.jpg", blobs["p0"][1])
     asset("ext", "ext.jpg", "IMAGE", DAY, "/mnt/tank/fotos/ext.jpg", b"extern" * 99, library="L")
     asset("weg", "weg.jpg", "IMAGE", DAY, "/data/upload/u1/weg.jpg", b"weg" * 99, deleted=DAY)
+    asset("kodiert", "kodiert.mp4", "VIDEO", DAY, "/data/encoded-video/u1/aa/kodiert.mp4", os.urandom(3000))
+    asset("teil", "PXL.mp4", "VIDEO", DAY, "/data/encoded-video/u1/aa/teil-MP.mp4", b"teil" * 99, view="hidden")
     backup()
     connected(dbcopy=True, prefix=True, layout="{benutzer}/{jahr}")
-    settled(8, "Sicherung")
+    settled(9, "Sicherung")
     for x in list(g.drive.values()):  # „In Drive alles auswählen und herunterladen“
         if "data" in x:
             path = "geladen/" + g.path(next(i for i, y in g.drive.items() if y is x))
@@ -661,14 +703,31 @@ def restore():
             with open(path, "wb") as f:
                 f.write(x["data"])
     dump = [f"geladen/Immich Backup/Datenbank/{n}" for n in os.listdir("geladen/Immich Backup/Datenbank")][0]
+    # In den Download geschmuggelte Verknüpfungen: eine passt sogar zu einem erwarteten Inhalt
+    with open("privat.txt", "wb") as f:
+        f.write(blobs["weg"][1])
+    os.makedirs("privat", exist_ok=True)
+    with open("privat/weg.jpg", "wb") as f:
+        f.write(blobs["weg"][1])
+    os.symlink(os.path.abspath("privat.txt"), "geladen/verknuepft.jpg")
+    os.symlink(os.path.abspath("privat"), "geladen/ordner")
+    os.symlink("/gibt/es/nicht", "geladen/leer.jpg")
+    os.mkfifo("geladen/rohr.jpg")
     tool = [sys.executable, os.path.join(lab.HERE, "..", "tools", "restore.py"), dump, "geladen", "neu"]
     text = subprocess.run(tool, check=True, capture_output=True, text=True).stdout
-    assert text.startswith("7 Dateien kopiert, 0 waren schon da."), text
+    assert text.startswith("8 Dateien kopiert, 0 waren schon da."), text
     assert "upload/u1/weg.jpg" in text and "ext.jpg" in text
-    for i in ("p0", "p1", "p2", "p3", "p4", "lib", "doppelt"):
+    missing = text.split("fehlen in der Sicherung:")[1].split("Videoteile")[0]
+    assert "encoded-video" not in missing and "1 Videoteile von Android Motion Photos" in text, text
+    assert "4 Verknüpfungen oder Sonderdateien übersprungen" in text, text
+    assert not os.path.lexists("neu/upload/u1/weg.jpg"), "Verknüpfung wurde gefolgt"
+    for i in ("p0", "p1", "p2", "p3", "p4", "lib", "doppelt", "kodiert"):
         with open(blobs[i][0].replace(SRC, "neu"), "rb") as f:
             assert f.read() == blobs[i][1], i
-    assert subprocess.run(tool, check=True, capture_output=True, text=True).stdout.startswith("0 Dateien kopiert, 7 waren")
+    assert subprocess.run(tool, check=True, capture_output=True, text=True).stdout.startswith("0 Dateien kopiert, 8 waren")
+    os.symlink(os.path.abspath(dump), "dump.sql.gz")
+    r = subprocess.run([*tool[:2], "dump.sql.gz", *tool[3:]], capture_output=True, text=True)
+    assert r.returncode == 1 and "keine normale Datei" in r.stderr and "Traceback" not in r.stderr, r.stderr
     ok("Wiederherstellen: alle Originale liegen wieder dort, wo Immich sie erwartet")
 
 
@@ -682,7 +741,7 @@ def parser():
             f.write(text.encode() if isinstance(text, str) else text)
         work = sqlite3.connect(":memory:", isolation_level=None)
         work.execute("CREATE TABLE roh(id TEXT PRIMARY KEY, name TEXT, kind TEXT, taken TEXT, path TEXT, owner TEXT, mark TEXT)")
-        users, counts = a["read_dump"](name, work)
+        users, counts = a.immich.read_dump(name, work)
         return users, counts, work.execute("SELECT id, name, path, mark FROM roh ORDER BY id").fetchall()
 
     head = ('COPY public.asset (id, "ownerId", type, "originalPath", "fileCreatedAt", "localDateTime", "deletedAt",'
@@ -702,7 +761,7 @@ def parser():
     for bad in ("", head, head + text, head + text + user, user + end, end, head.replace("COPY public.asset", "COPY anders.asset") + end):
         try:
             read(bad)
-        except a["DumpError"]:
+        except a.immich.DumpError:
             continue
         raise AssertionError("angenommen: " + bad[-60:])
     ok("Leser der Datenbank-Backups: Sonderzeichen, falsche Zeilen, fehlendes Ende")
@@ -710,7 +769,7 @@ def parser():
 
 ALL = [parser, broken_dumps, shrunk_list, old_dump_copied_back, nothing_silent, lost_replies, damaged_upload,
        changed_while_uploading, big_file, killed, broken_state, google_down, quota, source_gone, other_account, other_source,
-       changes_in_drive, original_changed, trash_and_restore, update_from_1_1_0, formats, restore]
+       changes_in_drive, twin_folders, original_changed, trash_and_restore, update_from_1_1_0, formats, restore]
 try:
     for test in ALL:
         if len(sys.argv) == 1 or test.__name__ in sys.argv[1:]:

@@ -5,7 +5,7 @@ import time
 
 import google_mock as g
 import requests
-from lab import DAY, URL, asset, backup, blobs, idle, ok, post, raw, rows, setup, start, status, stop, stray, until, uploads, web
+from lab import DAY, URL, asset, backup, blobs, idle, ok, post, raw, rows, setup, start, status, stop, stray, unlock, until, uploads, web
 
 motion = b"\xff\xd8\xff\xe1" + os.urandom(4000) + b"\xff\xd9" + b"\0\0\0\x18ftypmp42" + os.urandom(9000)
 asset("a1", "foto.jpg", "IMAGE", DAY, "/data/library/admin/2024/foto.jpg", os.urandom(3000))
@@ -39,6 +39,8 @@ try:
     for icon, start_bytes in (("icon.svg", b"<svg"), ("icon.png", b"\x89PNG")):
         assert requests.get(URL + icon, timeout=5).content.startswith(start_bytes)
     assert requests.get(URL + "api/folders", timeout=5).status_code == 403
+    assert web.get(URL + "api/status", timeout=5).status_code == 401 and setup().status_code == 401
+    unlock()
     assert web.get(URL + "api/status", timeout=5).ok
     for host, answer in (("boese.example:8090", "IP-Adresse deines"), ("boese.example.", "IP-Adresse deines"),
                          ("[::ffff:8.8.8.8]", "IP-Adresse deines"), ("192.168.1.5:30490", "anderen Browser"),
@@ -153,7 +155,7 @@ try:
     os.rename("data", "data-alt")
     app = start()
     web.forget()
-    status()
+    unlock()
     web.get(URL + "api/folders", timeout=60)
     before = uploads()
     assert setup().ok and post("connect").ok
