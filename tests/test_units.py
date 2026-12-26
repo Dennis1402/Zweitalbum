@@ -177,6 +177,17 @@ def unreadable_immich():
     assert im.no_access() is None and im.newest_dump().endswith(os.path.basename(dump))
     os.remove(lost)
 
+    # Schon bei der Einrichtung zeigt der gefundene Ordner, was fehlt. 0400: Die Namen sind sichtbar, die Dateien nicht
+    for path, what in ((src + "/backups", "die Datenbank-Backups von Immich"), (src, "den Immich-Ordner")):
+        os.chmod(path, 0o400)
+        try:
+            entry = next(x for x in im.detect()["folders"] if x["path"] == "/" + src)
+            assert entry["closed"].startswith(f"Kein Leserecht für {what}: "), entry
+        finally:
+            os.chmod(path, 0o755)
+    entry = next(x for x in im.detect()["folders"] if x["path"] == "/" + src)
+    assert entry["closed"] == "" and entry["backup"], entry
+
     # Suche und Eintrag von Hand vor der Einrichtung
     source = store.get("source")
     store.q("DELETE FROM kv WHERE k='source'")
@@ -413,6 +424,161 @@ def clicks_while_working():
     ok("Klicks während der Arbeit gehen nicht verloren")
 
 
+def google_hiccup():
+    """Eine kurze Störung bei Google beendet die Anmeldung nicht, der angezeigte Code gilt weiter."""
+    real, answers = drive.Google, [Reply({"error": "internal_failure"}, 503),
+                                   Reply({"refresh_token": TOKEN, "access_token": "t", "expires_in": 3600})]
+
+    class Shaky:
+        def post(self, *a, **k):
+            return answers.pop(0)
+
+    forget_login()
+    try:
+        drive.Google = Shaky
+        drive.poll({"device_code": "d", "interval": 0, "expires_in": 20}, drive.supersede())
+        assert store.get("refresh") == TOKEN and store.live["problem"] == "", store.live["problem"]
+    finally:
+        drive.Google = real
+        forget_login()
+    ok("kurze Störung bei Google während der Anmeldung")
+
+
+def logged_out_upload():
+    """Läuft die Anmeldung ab, während mehrere Dateien unterwegs sind, ist das kein Fehler der einzelnen Datei."""
+    forget_login()
+    os.makedirs(lab.SRC + "/upload/u1", exist_ok=True)
+    with open(lab.SRC + "/upload/u1/t.jpg", "wb") as f:
+        f.write(b"x")
+    store.q("INSERT INTO media(id, name, kind, folder, path, taken) VALUES('t', 't.jpg', 'IMAGE', 'f', '/data/upload/u1/t.jpg', '')")
+    real, drive.http = drive.http, None  # ohne Anmeldung darf gar keine Anfrage hinausgehen
+    try:
+        row = store.q("SELECT id,name,kind,folder,path,fid,done,session,tries,newid,mark FROM media WHERE id='t'")[0]
+        assert sync.transfer(row) is None
+        assert store.q("SELECT error, tries FROM media WHERE id='t'") == [(None, 0)]
+    finally:
+        drive.http = real
+        store.q("DELETE FROM media WHERE id='t'")
+    ok("Anmeldung endet während eines Uploads: kein Fehler bei der Datei")
+
+
+def dump_just_finished():
+    """Wird ein Datenbank-Backup erst fertig, während es gelesen wird, zählt es beim nächsten Blick."""
+    dump, real, reads = lab.SRC + "/backups/immich-db-backup-20260101T020000-v4.0.0-pg14.19.sql.gz", sync.scan, []
+    with open(dump, "wb") as f:
+        f.write(b"halb")
+
+    def scan(path):
+        reads.append(path)
+        if len(reads) == 1:
+            with open(path, "ab") as f:
+                f.write(b"-fertig")
+            raise a.immich.DumpError("Die Datei ist beschädigt oder unvollständig.")
+
+    try:
+        sync.scan = scan
+        sync.refresh_list(True)
+        assert len(reads) == 2 and not a.immich.bad and store.get("bad") is None, (reads, a.immich.bad)
+    finally:
+        sync.scan = real
+        store.live.pop("read", None)
+        os.remove(dump)
+    ok("Datenbank-Backup wird während des Lesens fertig")
+
+
+def changing_sample():
+    """Ob der ganze Ordner fehlt, zeigt eine zufällige Stichprobe. Sie darf nur einmal gefragt werden."""
+    store.put("refresh", TOKEN)
+    store.q("INSERT INTO media(id, name, kind, folder, path, taken, fid, place, done, md5, checked) VALUES"
+            "('w', 'w.jpg', 'IMAGE', 'f', '/data/upload/u1/weg.jpg', '', 'F', 'f/w.jpg', 1, 'x', -1)")
+    real, answers = sync.source_gone, [True, False]
+    try:
+        sync.source_gone = lambda: answers.pop(0)
+        sync.recheck()
+    except sync.Halt as e:
+        assert "nicht erreichbar" in str(e), e
+    else:
+        raise AssertionError("keine Pause")
+    finally:
+        sync.source_gone = real
+        store.q("DELETE FROM media WHERE id='w'")
+        forget_login()
+    ok("Nachprüfen bei fehlendem Dataset")
+
+
+def never_dies():
+    """Scheitert schon die Behandlung eines Fehlers, läuft der Hintergrund-Thread trotzdem weiter."""
+    real, naps, again = (sync.cycle, sync.source_gone, sync.nap, sync.watch_access), [], threading.Event()
+
+    def cycle(*_):
+        if naps:
+            again.set()
+            threading.Event().wait()  # hier endet der Test, der Thread gehört zu keinem anderen
+        raise OSError(5, "Lesefehler")
+
+    def broken():
+        raise sqlite3.OperationalError("disk I/O error")
+
+    store.put("source", f"{lab.WORK}/{lab.SRC}")
+    store.put("refresh", TOKEN)
+    try:
+        sync.cycle, sync.source_gone, sync.nap, sync.watch_access = cycle, broken, naps.append, lambda: None
+        t = background(sync.worker)
+        assert again.wait(10) and t.is_alive() and naps == [60], naps
+        assert "startet in einer Minute" in store.live["problem"]
+    finally:
+        sync.cycle, sync.source_gone, sync.nap, sync.watch_access = real
+        forget_login()
+    ok("Hintergrund-Thread übersteht auch unerwartete Fehler")
+
+
+def half_setup():
+    """Scheitert das Speichern mittendrin, bleibt keine halbe Einrichtung zurück."""
+    web, real = a.web, a.web.put
+    source = store.get("source")
+    store.q("DELETE FROM kv WHERE k IN ('source', 'pw')")
+    web.live["folders"] = [{"path": "/mnt/x", "dumps": "/mnt/x/backups", "backup": 1}]
+
+    def full(k, v):
+        if k == "secret":
+            raise sqlite3.OperationalError("database or disk is full")
+        real(k, v)
+
+    try:
+        web.put = full
+        web.save({"password": "langes-passwort", "source": "/mnt/x", "layout": "{jahr}", "secret": "s", "cid": lab.CID})
+    except sqlite3.OperationalError:
+        assert store.get("pw") is None and store.get("source") is None and store.get("cid") is None
+    else:
+        raise AssertionError("kein Fehler")
+    finally:
+        web.put = real
+        web.live["folders"] = []
+        store.put("source", source)
+    ok("voller Speicher bei der Einrichtung: ganz oder gar nicht")
+
+
+def failing_status():
+    """Scheitert die Statusabfrage, nennt die App den Grund, statt die Verbindung ohne Antwort zu schließen."""
+    web = a.web
+    real = web.status, web.Web.refusal
+
+    def full():
+        raise sqlite3.OperationalError("database or disk is full")
+
+    server = web.Server(("127.0.0.1", 0), web.Web)
+    background(server.serve_forever)
+    try:
+        web.status, web.Web.refusal = full, lambda self: None
+        r = requests.get(f"http://127.0.0.1:{server.server_port}/api/status", headers={"X-App": "1"}, timeout=10)
+        assert r.status_code == 500 and r.json() == {"error": "Der Speicher für die App-Daten ist voll."}, r.text
+    finally:
+        web.status, web.Web.refusal = real
+        server.shutdown()
+        server.server_close()
+    ok("Störung bei der Statusabfrage: Antwort mit Grund")
+
+
 def same_names():
     def f(i, name, parent, created="2024"):
         return {"id": i, "name": name, "parents": [parent], "createdTime": created}
@@ -454,7 +620,8 @@ def same_names():
     ok("gleichnamige Ordner: die Wahl hängt nicht von der Reihenfolge ab")
 
 
-ALL = [modules, page, foreign_storage, unreadable_immich, disconnect_while_polling, late_access_token, backups_in_parallel, clicks_while_working, same_names]
+ALL = [modules, page, foreign_storage, unreadable_immich, disconnect_while_polling, late_access_token, backups_in_parallel, clicks_while_working, google_hiccup,
+       logged_out_upload, dump_just_finished, changing_sample, half_setup, failing_status, same_names, never_dies]
 for test in ALL:
     if len(sys.argv) == 1 or test.__name__ in sys.argv[1:]:
         test()
