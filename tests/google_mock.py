@@ -185,7 +185,7 @@ class Google(BaseHTTPRequestHandler):
         s.update(id=i, done=True)
         data = bytes(s["buf"])
         if fault("corrupt"):
-            data = data[:-1] + b"!"
+            data = data[:-1] + bytes([data[-1] ^ 1])  # immer ein anderes Byte, nicht nur meistens
         drive[i] = {**drive.get(i, {"mimeType": "x"}), **s["meta"], "data": data}
         if fault("lostreply"):
             self.close_connection = True
@@ -214,7 +214,7 @@ class Google(BaseHTTPRequestHandler):
             i = meta.pop("id", None)
             if i in drive:
                 return self.error(409, "fileIdInUse")
-        key = str(len(sessions))
+        key = new_id()  # nie zweimal, auch wenn Tests Sitzungen vergessen
         sessions[key] = {"meta": meta, "buf": bytearray(), "id": i, "done": False}
         self.out(200, {}, {"Location": "https://www.googleapis.com/session/" + key})
 
@@ -222,6 +222,7 @@ class Google(BaseHTTPRequestHandler):
         i = new_id()
         state["folders"] = state.get("folders", 0) + 1
         x["parents"] = ["ROOT" if y == "root" else y for y in x["parents"]]
+        x["createdTime"] = f"2026-01-01T00:00:00.{state['n']:06}Z"
         drive[i] = x
         self.out(200, {"id": i})
 

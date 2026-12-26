@@ -4,6 +4,7 @@ import hashlib
 import http.client
 import http.server
 import os
+import re
 import shutil
 import signal
 import sqlite3
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import threading
 import time
+from types import SimpleNamespace
 
 import google_mock as g
 import requests
@@ -107,6 +109,17 @@ def post(action, **body):
     return web.post(URL + "api/" + action, json=body, timeout=60)
 
 
+def printed_code():
+    """Der neueste Einrichtungscode aus dem App-Log, wie ihn der Besitzer in TrueNAS abliest."""
+    with open("app.log", encoding="utf-8") as f:
+        return re.findall(r"Einrichtungscode: ([A-Z0-9]{5}-[A-Z0-9]{5}) ", f.read())[-1]
+
+
+def unlock():
+    r = post("code", code=printed_code())
+    assert r.ok, r.text
+
+
 def idle():
     s = status()
     return s["current"] == "" and not s["moving"]
@@ -123,7 +136,7 @@ def until(check, what, seconds=90):
 
 def connected(**changes):
     """Richtet die laufende App ein und verbindet sie mit dem nachgebauten Google-Konto."""
-    status()
+    unlock()
     web.get(URL + "api/folders", timeout=60)
     r = setup(**changes)
     assert r.ok, r.text
@@ -145,7 +158,7 @@ def fresh(app=None, **env):
         os.remove(f"{SRC}/backups/{f}")
     web.forget()
     app = start(**env)
-    status()
+    unlock()
     return app
 
 
@@ -178,13 +191,16 @@ class From(HTTPAdapter):
 
 
 def load():
-    """Lädt die App in diesen Prozess, ohne sie zu starten, um einzelne Funktionen zu prüfen."""
+    """Lädt die Module der App in diesen Prozess, ohne sie zu starten, um einzelne Funktionen zu prüfen."""
     os.environ.update(HOST_DIR=WORK + "/mnt", DATA_DIR=WORK + "/einzeln")
-    a = {"__file__": APP, "__name__": "einzeln"}
-    with open(APP, encoding="utf-8") as f:
-        exec(compile(f.read().split("signal.signal(")[0], APP, "exec"), a)
-    a["put"]("source", f"{WORK}/{SRC}")
-    return a
+    sys.path.insert(0, os.path.dirname(os.path.abspath(APP)))
+    import drive
+    import immich
+    import store
+    import sync
+    import web
+    store.put("source", f"{WORK}/{SRC}")
+    return SimpleNamespace(drive=drive, immich=immich, store=store, sync=sync, web=web)
 
 
 def uploads():

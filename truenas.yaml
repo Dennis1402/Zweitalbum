@@ -1,17 +1,39 @@
 # Zweitalbum: sichert Immich nach Google Drive
 # TrueNAS: Apps > Discover Apps > drei Punkte neben "Custom App" > Install via YAML
 # Unverändert einfügen, danach http://TRUENAS-IP:30490 öffnen und dort alles einrichten.
+# Updates: :2 holt bei jedem Start der App den neuesten Stand von Version 2. Lieber selbst entscheiden? Siehe README, „Updates“.
+# Kein Leserecht auf Immich? Eine dieser Änderungen hilft, Einzelheiten im README unter „Leserechte“:
+#   - bei beiden Diensten statt 568:568 den Besitzer der Immich-Dateien eintragen (Zeile mit chown und Zeile user)
+#   - beim Dienst zweitalbum eine Gruppe ergänzen, die lesen darf, zum Beispiel group_add: ["3001"]
+#   - bei beiden Diensten statt 568:568 den Benutzer 0:0 eintragen und beim Dienst zweitalbum cap_add: [DAC_READ_SEARCH] ergänzen
+#     Beides gehört zusammen: Ohne 0:0 ist cap_add wirkungslos, ohne cap_add darf auch 0:0 fremde Dateien nicht lesen.
 x-portals:
   - {name: Web UI, scheme: http, host: 0.0.0.0, port: 30490, path: /}
 services:
+  rechte:  # läuft beim Start kurz vorab und übergibt den App-Speicher an den Benutzer der App, sieht aber keine Fotos
+    image: ghcr.io/dennis1402/zweitalbum:2
+    pull_policy: always
+    restart: "no"
+    user: "0:0"
+    entrypoint: [chown, -hR, "568:568", /data]
+    healthcheck: {disable: true}
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH]  # wirkt nur, weil dieser Dienst als Root läuft
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 10
+    volumes: ["data:/data"]
   zweitalbum:
-    image: ghcr.io/dennis1402/zweitalbum:1
-    pull_policy: always  # holt bei jedem Start die neueste Version
+    image: ghcr.io/dennis1402/zweitalbum:2
+    pull_policy: always  # holt bei jedem Start die neueste Version 2
+    depends_on: {rechte: {condition: service_completed_successfully}}
     restart: unless-stopped
+    user: "568:568"  # kein Root und keine Sonderrechte. cap_add hätte hier keine Wirkung
     read_only: true
     tmpfs: ["/tmp:size=64m,noexec,nosuid"]
     cap_drop: [ALL]
-    cap_add: [DAC_READ_SEARCH]  # darf Dateien lesen, nicht ändern
     security_opt: ["no-new-privileges:true"]
     mem_limit: 1g
     pids_limit: 100

@@ -1,5 +1,6 @@
 """Startet Zweitalbum, leitet die Google-Adressen aber auf den Nachbau in google_mock.py um."""
 import os
+import runpy
 import sys
 
 import requests
@@ -15,9 +16,10 @@ def request(self, method, url, *a, **k):
 
 
 requests.Session.request = request
-code = open(APP, encoding="utf-8").read()
 if "SETUP_SECONDS" in os.environ:
-    assert "SETUP_SECONDS = 3600" in code
-    code = code.replace("SETUP_SECONDS = 3600", "SETUP_SECONDS = " + os.environ["SETUP_SECONDS"])
+    sys.path.insert(0, os.path.dirname(os.path.abspath(APP)))
+    import config
+    assert config.SETUP_SECONDS == 3600
+    config.SETUP_SECONDS = int(os.environ["SETUP_SECONDS"])
 sys.argv = [APP]
-exec(compile(code, APP, "exec"), {"__name__": "__main__", "__file__": APP})
+runpy.run_path(APP, run_name="__main__")

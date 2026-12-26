@@ -1,0 +1,9 @@
+# Schlägt neue Stände des Grundimages und der Actions vor. Jeder Vorschlag durchläuft dieselben Prüfungen wie jede Änderung.
+version: 2
+updates:
+  - package-ecosystem: docker  # Digest von debian:trixie-slim im Dockerfile
+    directory: /
+    schedule: {interval: weekly}
+  - package-ecosystem: github-actions  # zurzeit bewusst keine fremden Actions, gilt für den Fall, dass eine dazukommt
+    directory: /
+    schedule: {interval: weekly}

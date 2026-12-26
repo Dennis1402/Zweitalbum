@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "17 3 * * 1"  # wöchentlich, damit Sicherheitsupdates von Debian ankommen
+    - cron: "17 3 * * 1"  # wöchentlich, damit Sicherheitsupdates von Debian über apt ankommen, auch bei festem Grundimage
   workflow_dispatch:
 permissions: {}
 concurrency:
@@ -21,7 +21,7 @@ jobs:
     env:
       IMAGE: ghcr.io/dennis1402/zweitalbum
     steps:
-      - name: Code holen
+      - name: Code holen  # mit ganzem Verlauf, also ohne --depth: ci/pruefen.sh braucht ihn für die Suche nach Zugangsdaten und 1.2.0
         run: |
           git init -q .
           git fetch -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
@@ -34,5 +34,6 @@ jobs:
         run: ci/veroeffentlichen.sh
       - name: Abruf ohne Anmeldung prüfen
         run: |
-          docker image rm -f "$IMAGE:1" "$IMAGE:latest" > /dev/null
-          docker pull -q "$IMAGE:1" || { echo "::error::Das Image ist noch privat. Unter Packages > zweitalbum > Package settings auf Public stellen."; exit 1; }
+          tag=$(sed -n "s|^ *image: *$IMAGE:||p" truenas.yaml | head -1)
+          docker image rm -f "$IMAGE:$tag" > /dev/null
+          docker pull -q "$IMAGE:$tag" || { echo "::error::Das Image ist noch privat. Unter Packages > zweitalbum > Package settings auf Public stellen."; exit 1; }
