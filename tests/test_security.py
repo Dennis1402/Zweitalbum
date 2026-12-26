@@ -225,7 +225,10 @@ def foreign_pages():
         assert len(found) == 1 and base64.b64encode(hashlib.sha256(found[0].encode()).digest()).decode() in policy
     for risky in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "Function(", "srcdoc", "javascript:"):
         assert risky not in page, risky
-    assert not re.search(r"<[^>]+\son\w+=", page.split("<script>")[0]), "Ereignis im HTML"
+    markup = page.split("<script>")[0]
+    assert not re.search(r"<[^>]+\son\w+=", markup), "Ereignis im HTML"
+    assert not re.search(r"<[^>]+\sstyle=", markup), "die CSP verwirft style-Attribute"
+    assert not re.search(r"@import|url\((?!#)|<(?:img|link|use|script)\b[^>]*(?:src|href)=\"(?![/#])", markup), "fremde Inhalte"
     evil = "<img src=x onerror=alert(1)>.jpg"
     asset("evil", evil, "IMAGE", DAY, "/data/upload/u1/fehlt-evil.jpg")
     backup()

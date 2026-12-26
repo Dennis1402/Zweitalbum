@@ -1,90 +1,143 @@
 <!doctype html><html lang="de"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Zweitalbum</title>
-<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/svg+xml" href="/icon.svg"><link rel="apple-touch-icon" href="/icon.png">
 <meta name="apple-mobile-web-app-title" content="Zweitalbum">
-<meta name="theme-color" content="#f1f7f6" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#061f26" media="(prefers-color-scheme:dark)"><style>
-:root{color-scheme:light dark;--bg:#f1f7f6;--card:#fff;--fg:#0b2e37;--dim:#4c686f;--line:#bcd3d1;--link:#0c6b69;--bad:#a8321a;--badbg:#fdeee6;--on:#0b2e37;
---petrol:#0b4654;--sonne:#ffb067;--minze:#9adbcf;--lagune:#2bb3a8;--falz:#1a8f88}
-@media(prefers-color-scheme:dark){:root{--bg:#061f26;--card:#0c2f39;--fg:#e6f3f1;--dim:#9cbbbd;--line:#2f5a65;--link:#9adbcf;--bad:#ffb59b;--badbg:#3a2620}}
+<meta name="theme-color" content="#eef3f2" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#07191f" media="(prefers-color-scheme:dark)"><style>
+:root{color-scheme:light dark;--bg:#eef3f2;--card:#fff;--well:#f6f9f8;--fg:#0b2e37;--dim:#4a656c;--line:#dbe5e3;--edge:#748e92;--link:#0b6664;--soft:#d9e9e5;--hover:#cbe0da;
+--bad:#a12d17;--badbg:#fdeeea;--badline:#f0c5ba;--warn:#7a4708;--warnbg:#fff4e3;--warnline:#f0d3a6;--on:#0b2e37;--sun:#ffb067;--sunhi:#ffa24d;--ring:#127a75;
+--lift:0 1px 2px rgb(11 46 55/.05),0 6px 20px -8px rgb(11 46 55/.12)}
+@media(prefers-color-scheme:dark){:root{--bg:#07191f;--card:#0e262e;--well:#0a1f26;--fg:#e6f1ef;--dim:#9db8bb;--line:#1f3c45;--edge:#5d7f87;--link:#93d9cc;--soft:#17363f;--hover:#1f444e;
+--bad:#ffb4a0;--badbg:#351d19;--badline:#633229;--warn:#ffcd93;--warnbg:#30240f;--warnline:#5b4520;--ring:#5cc9bd;--lift:0 1px 2px rgb(0 0 0/.3)}}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif;max-width:42rem;margin:auto;padding:1rem 1rem 3rem}
-header{display:flex;align-items:center;gap:.9rem;margin:.5rem 0 1.5rem}header img{width:3.5rem;height:3.5rem;flex:none}
-h1{font-size:1.6rem;line-height:1.2;letter-spacing:-.02em;margin:0}header p{margin:.1rem 0 0;font-size:.95rem;line-height:1.35}
-h2{font-size:1.1rem;margin:0 0 .5rem}p{margin:.5rem 0}
-section{background:var(--card);border-radius:1rem;padding:1.25rem;margin:0 0 1rem;overflow-wrap:anywhere}
-label{display:block;margin:.9rem 0 0}label.c{display:flex;gap:.6rem;align-items:flex-start}label.c input{margin:.2rem 0 0;width:1.15rem;height:1.15rem;flex:none;accent-color:var(--falz)}
-a{color:var(--link)}small,.dim{color:var(--dim)}ol{margin:.5rem 0;padding-left:1.4rem}li{margin:.4rem 0}summary{cursor:pointer;color:var(--link);margin-top:.6rem}
-select,input:not([type=checkbox]){display:block;width:100%;margin-top:.25rem;font:inherit;padding:.6rem .7rem;border:1px solid var(--line);border-radius:.6rem;background:var(--bg);color:var(--fg)}
-::file-selector-button{font:inherit;color:var(--link);background:none;border:1px solid var(--line);border-radius:.4rem;padding:.2rem .7rem;margin-right:.7rem}
-button{background:var(--sonne);color:var(--on);border:1px solid var(--sonne);border-radius:.7rem;padding:.65rem 1.1rem;font:inherit;font-weight:600;margin:0 .5rem .5rem 0;cursor:pointer}
-button.q{background:none;color:var(--link);border-color:var(--line)}button.t{background:none;color:var(--link);border-color:transparent;padding-inline:0;margin-right:1.2rem;font-weight:400}button:disabled{opacity:.5}
-:focus-visible{outline:3px solid var(--falz);outline-offset:2px}
-.bad{color:var(--bad)}.bad:empty{display:none}
-#hero{background:var(--petrol);background-image:linear-gradient(135deg,#0f5868,#083844);color:#fff;padding:1.4rem 1.25rem}
-#hero .top{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;flex-wrap:wrap}
-#pc{font-size:3rem;font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}#count{color:#c9e8e3;font-variant-numeric:tabular-nums}
-#bar{display:block;width:100%;height:auto;margin:1.1rem 0 .9rem}
-.a{fill:var(--lagune)}.b{fill:var(--falz)}.f{fill:#0a3f4c}.h{fill:var(--minze)}.s{fill:var(--sonne)}.leer .a{fill:#1c6271}.leer .b{fill:#164f5d}
-#now{margin:0;min-height:1.5em;color:#e2f3f0}
-#problem{background:var(--badbg);border-radius:.8rem;padding:.8rem 1rem;margin:0 0 1rem}
-#usercode{font-size:2.2rem;font-weight:700;letter-spacing:.06em;line-height:1.2}#code{border:2px solid var(--sonne)}
-dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:.55rem 1rem;margin:0}dt{color:var(--dim);hyphens:auto}section>label:first-child{margin-top:0}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
-.actions{margin:0 0 .5rem}#failed{margin-top:.5rem}code{font-size:.9rem;user-select:all}
-</style><header><img src="icon.svg" alt="" width="56" height="56"><div><h1>Zweitalbum</h1><p class="dim">Sichert deine Immich-Fotos und ‑Videos in Google Drive</p></div></header>
-<section id="locked" hidden><p class="bad" id="why"></p></section>
-<form id="login" hidden><section><label>Passwort<input id="lpw" type="password" autocomplete="current-password" required></label></section>
-<button>Anmelden</button><p id="lmsg" class="bad" role="alert"></p></form>
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{background:var(--bg);color:var(--fg);font:1rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;max-width:52rem;margin:auto;
+padding:max(1.25rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(3rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:.9rem;margin:0 0 1.5rem}header img{width:3.25rem;height:3.25rem;flex:none}
+h1{font-size:1.5rem;font-weight:700;line-height:1.2;letter-spacing:-.022em;margin:0}header p{text-wrap:balance;margin:.1rem 0 0;font-size:.9375rem;line-height:1.35}
+h2{font-size:1.0625rem;font-weight:650;line-height:1.35;letter-spacing:-.01em;margin:0 0 .5rem}p{margin:.5rem 0}
+a{color:var(--link);text-underline-offset:.15em}small,.dim{color:var(--dim)}small{font-size:.875rem;line-height:1.45}
+ol{margin:.5rem 0;padding-left:1.4rem}li{margin:.5rem 0}li::marker{color:var(--dim)}
+section{background:var(--card);border:1px solid var(--line);border-radius:1.125rem;box-shadow:var(--lift);padding:1.25rem;margin:0 0 1rem;overflow-wrap:anywhere}
+section>:first-child,.body>:first-child,.body>:first-child>:first-child{margin-top:0}section>:last-child,.body>:last-child,#hand .actions{margin-bottom:0}.body>.f[hidden]:first-child+.f{margin-top:0}
+:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 
-<form id="first" hidden autocomplete="off"><section><h2>Zweitalbum einrichten</h2><label>Einrichtungscode<input id="scode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK" required></label>
-<p class="dim">Der Code steht im App-Log: in TrueNAS unter Apps auf „zweitalbum“ tippen, dann unter Workloads beim Container „zweitalbum“ das Log öffnen. So kann niemand sonst in deinem Netz die App für sich einrichten.</p></section>
-<button>Weiter</button><p id="smsg" class="bad" role="alert"></p></form>
+/* Formulare */
+.f{margin:1.1rem 0}label{display:block;font-weight:550}.f small{display:block;margin-top:.4rem}
+select,input:not([type=checkbox]){display:block;width:100%;min-height:2.875rem;margin-top:.4rem;font:inherit;padding:.6rem .8rem;border:1px solid var(--edge);border-radius:.7rem;background:var(--well);color:var(--fg)}
+select{appearance:none;padding-right:2.4rem;text-overflow:ellipsis;background-repeat:no-repeat;background-size:.4rem .4rem;background-position:right 1.25rem center,right .85rem center;
+background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(-45deg,transparent 50%,var(--dim) 50%)}
+select:disabled{color:var(--dim)}::placeholder{color:var(--dim);opacity:1}
+input[type=file]{padding:.45rem}::file-selector-button{font:inherit;font-weight:550;color:var(--link);background:var(--soft);border:0;border-radius:.45rem;padding:.35rem .8rem;margin-right:.75rem;cursor:pointer}
+.c{display:grid;grid-template-columns:auto 1fr;gap:0 .75rem;margin:1.1rem 0}.c input{margin:.15rem 0 0;width:1.25rem;height:1.25rem;accent-color:var(--ring)}.c small{grid-column:2;margin-top:.15rem}
+#scode{font-size:1.25rem;letter-spacing:.08em;text-transform:uppercase}
+#example{background:var(--well);border:1px solid var(--line);border-radius:.7rem;padding:.7rem .8rem;font-size:.875rem}
+details{margin:1.1rem 0}summary{cursor:pointer;color:var(--link);font-weight:550;padding:.25rem 0;border-radius:.3rem}
+code{display:block;font:.8125rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;user-select:all;background:var(--well);border:1px solid var(--line);border-radius:.7rem;padding:.7rem .8rem}
+button{min-height:2.875rem;background:var(--sun);color:var(--on);border:1px solid transparent;border-radius:.8rem;padding:.6rem 1.15rem;font:inherit;font-weight:600;line-height:1.3;cursor:pointer;transition:background-color .15s}
+button.q{background:var(--soft);color:var(--link)}button.t{background:none;color:var(--link);font-weight:550;padding-inline:.8rem}button.x{color:var(--bad)}
+@media(hover:hover){button:hover{background:var(--sunhi)}button.q:hover{background:var(--hover)}button.t:hover{background:var(--soft)}}
+button:active:not(:disabled){transform:scale(.98)}button:disabled{opacity:.55;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:.6rem;margin:0 0 1rem}
+.bad{color:var(--bad)}.bad:empty{display:none}
+
+/* Anmeldung und Einrichtungscode: eine schmale Karte in der Mitte */
+[data-view=login],[data-view=first],[data-view=locked]{max-width:28rem}
+[data-view=login] header,[data-view=first] header,[data-view=locked] header{flex-direction:column;text-align:center;margin:clamp(1rem,9vh,6rem) 0 1.75rem}
+[data-view=login] header img,[data-view=first] header img,[data-view=locked] header img{width:5rem;height:5rem}
+#login button,#first button{width:100%;margin-top:.5rem}#login section,#first section{padding:1.5rem}
+
+/* Hinweise und Störungen */
+.warn,#problem{border:1px solid var(--warnline);background:var(--warnbg);border-radius:1.125rem;box-shadow:none}
+.warn h2,.warn .lead{color:var(--warn);font-weight:650}.warn a{color:var(--fg)}.warn button.q{margin-top:.5rem;background:var(--card);border-color:var(--warnline);color:var(--fg)}
+#problem{border-color:var(--badline);background:var(--badbg);padding:.9rem 1.25rem;margin:0 0 1rem;font-weight:550;overflow-wrap:anywhere}
+#hintl p{margin:0;padding:.75rem 0;border-top:1px solid var(--warnline)}#hintl p:first-child{border:0;padding-top:0}#hintl p:last-child{padding-bottom:0}#ack2{margin-top:1rem}
+#code{text-align:center;padding:1.75rem 1.25rem}#usercode{font-size:clamp(1.75rem,8vw,2.5rem);font-weight:700;letter-spacing:.08em;line-height:1.2;user-select:all;background:var(--well);border:1px solid var(--line);border-radius:.8rem;padding:.8rem;margin:1rem 0}
+
+/* Das Album: Seite für Seite füllt es sich mit Bildern. In beiden Farbschemata dunkel. */
+#hero{background:linear-gradient(#0f5767,#08394a);border-color:transparent;color:#fff;padding:1.4rem 1.25rem 1.25rem}
+#hero .top{display:flex;align-items:baseline;justify-content:space-between;gap:.25rem 1rem;flex-wrap:wrap}
+#pc{font-size:clamp(3rem,11vw,4rem);font-weight:700;line-height:1;letter-spacing:-.035em}#count{color:#cde9e5}
+#bar{display:block;width:100%;height:auto;margin:1.25rem 0 1.1rem;overflow:visible}#fill{transition:width .8s ease-out}
+.a{fill:#2bb3a8}.b{fill:#1a8f88}.a0{fill:#1a6373}.b0{fill:#145464}.slot{fill:#0c4252}.mat{fill:#f3fbf9}.sky{fill:#bfe8e0}.eve{fill:#ffd9ae}.hill{fill:#0d5160}.sea{fill:#1a7f86}.sol{fill:#ff9a45}.lit{fill:#fff}
+#hero[data-state=pause] .full{opacity:.55}
+.run{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem .9rem}
+#state{display:inline-flex;align-items:center;gap:.5rem;flex:none;border-radius:2rem;padding:.25rem .8rem .25rem .65rem;font-size:.875rem;font-weight:600;background:#062c38;color:#e4f4f1}
+#state::before{content:"";width:.55rem;height:.55rem;border-radius:50%;background:#a9c6c8}
+[data-state=sync] #state::before{background:#ffb067;animation:puls 1.8s ease-in-out infinite}[data-state=ok] #state{background:#c5efe6;color:#07363f}[data-state=ok] #state::before{background:#11786f}
+[data-state=bad] #state{background:#ffd9cd;color:#6f1c0b}[data-state=bad] #state::before{background:#b3361b}[data-state=pause] #state::before{background:none;width:.2rem;border-inline:.2rem solid #ffb067;border-radius:0}
+#now{margin:0;color:#e2f3f0;flex:1 1 9rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9375rem}#now:empty{display:none}#rate{color:#cde9e5;font-size:.9375rem}#rate:empty{display:none}
+@keyframes puls{50%{opacity:.4}}
+
+/* Zahlen und Angaben */
+dl,dd{margin:0}dt{color:var(--dim)}
+#stats{display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:1.1rem}#stats div{display:flex;flex-direction:column-reverse;justify-content:flex-end;padding:0 .5rem 0 1rem;border-left:1px solid var(--line)}#stats div:first-child{padding-left:0;border:0}
+#stats dd{font-size:clamp(1.25rem,5.5vw,1.75rem);font-weight:650;line-height:1.2;letter-spacing:-.02em}#stats dt{font-size:.875rem;line-height:1.35}
+#facts div{display:flex;justify-content:space-between;gap:1rem;padding:.7rem 0;border-top:1px solid var(--line)}#facts div:last-child{padding-bottom:0}#facts dt{hyphens:auto}#facts dd{flex:none;max-width:55%;text-wrap:balance;text-align:right}
+.rows p{margin:0;padding:.7rem 0;border-top:1px solid var(--line);font-size:.9375rem}.rows p:last-child{padding-bottom:0}.rows{margin-top:.9rem}
+
+@media(min-width:46rem){
+body{padding-top:2.25rem}section{padding:1.5rem 1.75rem}#hero{padding:1.75rem}#problem{padding-inline:1.75rem}
+#setup section{display:grid;grid-template-columns:11rem minmax(0,1fr);gap:2rem}#setup h2{margin:0}
+#settings{margin-left:auto}#unlink{margin-left:auto}}
+@media(max-width:30rem){#toggle,#sync,#save{flex:1 1 auto}#settings{margin-left:-.8rem}#rate{margin-left:auto}#now{order:1;flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){*,::before{animation:none!important;transition:none!important}}
+@media(forced-colors:active){#state{border:1px solid}#bar{forced-color-adjust:none}}
+</style><header><img src="/icon.svg" alt="" width="52" height="52"><div><h1>Zweitalbum</h1><p class="dim">Sichert deine Immich-Fotos und ‑Videos in Google Drive</p></div></header>
+<section id="locked" hidden><p class="bad" id="why" role="alert"></p></section>
+<form id="login" hidden><section><div class="f"><label for="lpw">Passwort</label><input id="lpw" type="password" autocomplete="current-password" aria-describedby="lmsg" required></div>
+<p id="lmsg" class="bad" role="alert"></p><button>Anmelden</button></section></form>
+
+<form id="first" hidden autocomplete="off"><section><h2>Zweitalbum einrichten</h2><div class="f"><label for="scode">Einrichtungscode</label><input id="scode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK" aria-describedby="smsg scodeh" required></div>
+<p id="scodeh"><small>Der Code steht im App-Log: in TrueNAS unter Apps auf „zweitalbum“ tippen, dann unter Workloads beim Container „zweitalbum“ das Log öffnen. So kann niemand sonst in deinem Netz die App für sich einrichten.</small></p>
+<p id="smsg" class="bad" role="alert"></p><button>Weiter</button></section></form>
 
 <form id="setup" hidden autocomplete="off">
-<section><h2>Immich</h2>
-<label>Immich-Ordner<select id="source"></select></label>
-<p id="wait" class="dim" hidden>Hier gibt es noch kein Datenbank-Backup. Du kannst trotzdem alles einrichten: Die Sicherung startet, sobald Immich sein erstes Backup macht, normalerweise nachts um 2 Uhr.</p>
-<p id="none" class="bad" hidden></p>
-<details id="hand"><summary>Ordner selbst eintragen</summary><label>Pfad des Immich-Datenordners<input id="path" placeholder="/mnt/tank/immich/data"><small>In TrueNAS unter Apps, Immich, Edit, Storage Configuration. Es ist der Ordner, in dem „upload“ und „library“ liegen.</small></label>
-<p class="bad" id="perr" role="alert"></p><button type="button" class="q" id="check">Prüfen</button><button type="button" class="q" id="again">Erneut suchen</button></details></section>
-<section><h2>Ablage in Google Drive</h2>
-<label>Ordner<select id="preset"></select></label>
-<label id="own">Eigene Vorlage<input id="layout"><small>Mögliche Platzhalter: {typ} {jahr} {monat} {monatsname} {tag} {benutzer}</small></label>
-<label class="c"><input id="prefix" type="checkbox"><span>Aufnahmedatum vor den Dateinamen setzen</span></label>
-<label class="c"><input id="dbcopy" type="checkbox"><span>Datenbank mitsichern<br><small>Nur damit lassen sich Alben, Personen und Benutzer wiederherstellen. Sie enthält auch Kontodaten wie E-Mail-Adressen und Passwort-Hashes.</small></span></label>
-<p class="dim" id="example"></p></section>
-<section><h2>Google-Zugang</h2>
+<section><h2>Immich</h2><div class="body">
+<div class="f"><label for="source">Immich-Ordner</label><select id="source"></select></div>
+<p id="wait" class="dim" role="status" hidden>Hier gibt es noch kein Datenbank-Backup. Du kannst trotzdem alles einrichten: Die Sicherung startet, sobald Immich sein erstes Backup macht, normalerweise nachts um 2 Uhr.</p>
+<p id="none" class="bad" role="status" hidden></p>
+<details id="hand"><summary>Ordner selbst eintragen</summary><div class="f"><label for="path">Pfad des Immich-Datenordners</label><input id="path" placeholder="/mnt/tank/immich/data" aria-describedby="perr pathh"><small id="pathh">In TrueNAS unter Apps, Immich, Edit, Storage Configuration. Es ist der Ordner, in dem „upload“ und „library“ liegen.</small></div>
+<p class="bad" id="perr" role="alert"></p><div class="actions"><button type="button" class="q" id="check">Prüfen</button><button type="button" class="q" id="again">Erneut suchen</button></div></details></div></section>
+<section><h2>Ablage in Google Drive</h2><div class="body">
+<div class="f"><label for="preset">Ordner</label><select id="preset"></select></div>
+<div class="f" id="own"><label for="layout">Eigene Vorlage</label><input id="layout" aria-describedby="layouth"><small id="layouth">Mögliche Platzhalter: {typ} {jahr} {monat} {monatsname} {tag} {benutzer}</small></div>
+<div class="c"><input id="prefix" type="checkbox"><label for="prefix">Aufnahmedatum vor den Dateinamen setzen</label></div>
+<div class="c"><input id="dbcopy" type="checkbox" aria-describedby="dbcopyh"><label for="dbcopy">Datenbank mitsichern</label><small id="dbcopyh">Nur damit lassen sich Alben, Personen und Benutzer wiederherstellen. Sie enthält auch Kontodaten wie E-Mail-Adressen und Passwort-Hashes.</small></div>
+<p class="dim" id="example"></p></div></section>
+<section><h2>Google-Zugang</h2><div class="body">
 <details id="how"><summary>So bekommst du die Zugangsdaten (einmalig, kostenlos)</summary><ol>
 <li><a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noopener">Google Drive API öffnen</a>, ein Projekt anlegen und die API aktivieren.</li>
 <li><a href="https://console.cloud.google.com/auth/branding" target="_blank" rel="noopener">Branding öffnen</a>: App-Namen, E-Mail, autorisierte Domain, Startseite und Datenschutz-Link eintragen, „Extern“ wählen. Welche Adressen das sind, steht in der <a href="https://github.com/Dennis1402/Zweitalbum#google-zugang-einmalig-kostenlos" target="_blank" rel="noopener">Anleitung auf GitHub</a>.</li>
 <li><a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener">Zielgruppe öffnen</a> und „App veröffentlichen“ wählen. Sonst läuft die Anmeldung nach 7 Tagen ab.</li>
 <li><a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Clients öffnen</a>, einen Client vom Typ „TVs and Limited Input devices“ erstellen und die JSON-Datei herunterladen.</li></ol></details>
-<label>JSON-Datei von Google auswählen<input id="json" type="file" accept=".json,application/json"></label>
-<label>oder Client-ID eintragen<input id="cid"></label><p class="bad" id="cidw" hidden>Gehört die neue Client-ID zu einem anderen Google-Projekt, sieht die App ihre bisherigen Dateien in Drive nicht mehr. Dann wird alles noch einmal hochgeladen.</p>
-<label>und Client-Schlüssel<input id="secret" type="password" autocomplete="off"></label></section>
-<section><h2>Schutz dieser Seite</h2>
-<label id="oldl">Bisheriges Passwort<input id="old" type="password" autocomplete="current-password"><small>Nur nötig, wenn du das Passwort änderst</small></label>
-<label><span id="pwl">Passwort festlegen</span><input id="password" type="password" autocomplete="new-password"><small>Mindestens 10 Zeichen</small></label>
-<details id="tight"><summary>Dateizugriff einschränken (optional)</summary><p>Damit sie Immich selbst findet, darf die App alles unter /mnt lesen. Jetzt reicht weniger: Ersetze in TrueNAS über „Edit“ die Zeile, in der „/mnt:/host:ro“ steht, durch diese. Externe Bibliotheken brauchen je einen weiteren Eintrag.</p><p><code id="mounts"></code></p></details></section>
-<button id="save">Speichern und starten</button><button type="button" class="q" id="cancel">Abbrechen</button><button type="button" class="t" id="unlink">Google-Konto trennen</button>
-<p id="msg" class="bad" role="alert"></p></form>
+<div class="f"><label for="json">JSON-Datei von Google auswählen</label><input id="json" type="file" accept=".json,application/json"></div>
+<div class="f"><label for="cid">oder Client-ID eintragen</label><input id="cid"></div><p class="bad" id="cidw" role="status" hidden>Gehört die neue Client-ID zu einem anderen Google-Projekt, sieht die App ihre bisherigen Dateien in Drive nicht mehr. Dann wird alles noch einmal hochgeladen.</p>
+<div class="f"><label for="secret">und Client-Schlüssel</label><input id="secret" type="password" autocomplete="off"></div></div></section>
+<section><h2>Schutz dieser Seite</h2><div class="body">
+<div class="f" id="oldl"><label for="old">Bisheriges Passwort</label><input id="old" type="password" autocomplete="current-password" aria-describedby="oldh"><small id="oldh">Nur nötig, wenn du das Passwort änderst</small></div>
+<div class="f"><label for="password" id="pwl">Passwort festlegen</label><input id="password" type="password" autocomplete="new-password" aria-describedby="pwh"><small id="pwh">Mindestens 10 Zeichen</small></div>
+<details id="tight"><summary>Dateizugriff einschränken (optional)</summary><p>Damit sie Immich selbst findet, darf die App alles unter /mnt lesen. Jetzt reicht weniger: Ersetze in TrueNAS über „Edit“ die Zeile, in der „/mnt:/host:ro“ steht, durch diese. Externe Bibliotheken brauchen je einen weiteren Eintrag.</p><p><code id="mounts"></code></p></details></div></section>
+<p id="msg" class="bad" role="alert"></p>
+<div class="actions"><button id="save">Speichern und starten</button><button type="button" class="q" id="cancel">Abbrechen</button><button type="button" class="t x" id="unlink">Google-Konto trennen</button></div></form>
 
 <div id="main" hidden>
-<section id="notice" hidden><p class="bad">Das Google-Konto ist hier getrennt, aber Google hat den Widerruf nicht bestätigt.</p><p>Entferne den Zugriff bitte selbst in deinem Google-Konto unter <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener">Verbindungen zu Drittanbieter-Apps</a>.</p><button class="q" id="ack">Erledigt</button></section>
+<section id="notice" class="warn" hidden><p class="lead">Das Google-Konto ist hier getrennt, aber Google hat den Widerruf nicht bestätigt.</p><p>Entferne den Zugriff bitte selbst in deinem Google-Konto unter <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener">Verbindungen zu Drittanbieter-Apps</a>.</p><button class="q" id="ack">Erledigt</button></section>
 <section id="code" hidden><h2>Mit Google verbinden</h2><p>Öffne <a id="link" target="_blank" rel="noopener"></a> und gib diesen Code ein:</p><p id="usercode"></p><p class="dim">Diese Seite geht danach von selbst weiter.</p></section>
 <section id="off" hidden><p>Noch nicht mit Google verbunden.</p><button id="connect">Mit Google verbinden</button></section>
+<p id="problem" class="bad" role="alert"></p>
 <section id="hero"><div class="top"><div id="pc"></div><div id="count"></div></div>
-<svg id="bar" viewBox="0 0 400 72" role="progressbar" aria-label="Fortschritt" aria-valuemin="0" aria-valuemax="100"><clipPath id="cut"><rect id="fill" width="0" height="72"/></clipPath>
-<g class="leer"><g transform="translate(0 8) skewY(-9.090)"><path class="a" d="M0 0H50V64H0Z"/></g><g transform="translate(50 0) skewY(9.090)"><path class="b" d="M0 0H50V64H0Z"/></g><g transform="translate(100 8) skewY(-9.090)"><path class="a" d="M0 0H50V64H0Z"/></g><g transform="translate(150 0) skewY(9.090)"><path class="b" d="M0 0H50V64H0Z"/></g><g transform="translate(200 8) skewY(-9.090)"><path class="a" d="M0 0H50V64H0Z"/></g><g transform="translate(250 0) skewY(9.090)"><path class="b" d="M0 0H50V64H0Z"/></g><g transform="translate(300 8) skewY(-9.090)"><path class="a" d="M0 0H50V64H0Z"/></g><g transform="translate(350 0) skewY(9.090)"><path class="b" d="M0 0H50V64H0Z"/></g></g>
-<g clip-path="url(#cut)"><g transform="translate(0 8) skewY(-9.090)"><path class="a" d="M0 0H50V64H0Z"/><path class="f" d="M7 14H43V46H7Z"/><path class="h" d="M7 46L19 30L27 40L33 33L43 46Z"/><circle class="s" cx="33" cy="22" r="3.500"/></g><g transform="translate(50 0) skewY(9.090)"><path class="b" d="M0 0H50V64H0Z"/><path class="f" d="M7 14H43V46H7Z"/><path class="h" d="M7 46V38L20 28L43 42V46Z"/><circle class="s" cx="35" cy="21" r="3.500"/></g><g transform="translate(100 8) skewY(-9.090)"><path class="a" d="M0 0H50V64H0Z"/><path class="f" d="M7 14H43V46H7Z"/><path class="h" d="M7 46V42L31 26L43 38V46Z"/><circle class="s" cx="15" cy="23" r="3.500"/></g><g transform="translate(150 0) skewY(9.090)"><path class="b" d="M0 0H50V64H0Z"/><path class="f" d="M7 14H43V46H7Z"/><path class="h" d="M7 46L16 36L24 43L34 29L43 41V46Z"/><circle class="s" cx="16" cy="22" r="3.500"/></g><g transform="translate(200 8) skewY(-9.090)"><path class="a" d="M0 0H50V64H0Z"/><path class="f" d="M7 14H43V46H7Z"/><path class="h" d="M7 46L19 30L27 40L33 33L43 46Z"/><circle class="s" cx="33" cy="22" r="3.500"/></g><g transform="translate(250 0) skewY(9.090)"><path class="b" d="M0 0H50V64H0Z"/><path class="f" d="M7 14H43V46H7Z"/><path class="h" d="M7 46V38L20 28L43 42V46Z"/><circle class="s" cx="35" cy="21" r="3.500"/></g><g transform="translate(300 8) skewY(-9.090)"><path class="a" d="M0 0H50V64H0Z"/><path class="f" d="M7 14H43V46H7Z"/><path class="h" d="M7 46V42L31 26L43 38V46Z"/><circle class="s" cx="15" cy="23" r="3.500"/></g><g transform="translate(350 0) skewY(9.090)"><path class="b" d="M0 0H50V64H0Z"/><path class="f" d="M7 14H43V46H7Z"/><path class="h" d="M7 46L16 36L24 43L34 29L43 41V46Z"/><circle class="s" cx="16" cy="22" r="3.500"/></g></g></svg>
-<p id="now"></p></section>
-<p id="problem" class="bad" role="status"></p>
-<section id="shrink" hidden><h2>Im neuen Immich-Backup fehlen viele Dateien</h2><p id="shrinkt"></p><p>Hast du sie selbst gelöscht, übernimm die neue Liste. In Google Drive bleibt alles erhalten. Falls nicht, prüfe zuerst Immich.</p><button id="accept" class="q">Neue Liste übernehmen</button></section>
-<section id="hints" hidden><div id="hintl"></div><button id="ack2" class="q">Verstanden</button></section>
+<svg id="bar" viewBox="0 0 400 72" role="progressbar" aria-label="Fortschritt" aria-valuemin="0" aria-valuemax="100"><defs><clipPath id="cut"><rect id="fill" width="0" height="72"/></clipPath>
+<g id="leer"><g transform="translate(0 8) skewY(-9.090)"><path class="a0" d="M0 0H50V64H0Z"/><path class="slot" d="M6 11H44V49H6Z"/></g><g transform="translate(50 0) skewY(9.090)"><path class="b0" d="M0 0H50V64H0Z"/><path class="slot" d="M6 11H44V49H6Z"/></g><g transform="translate(100 8) skewY(-9.090)"><path class="a0" d="M0 0H50V64H0Z"/><path class="slot" d="M6 11H44V49H6Z"/></g><g transform="translate(150 0) skewY(9.090)"><path class="b0" d="M0 0H50V64H0Z"/><path class="slot" d="M6 11H44V49H6Z"/></g></g>
+<g id="voll"><g transform="translate(0 8) skewY(-9.090)"><path class="a" d="M0 0H50V64H0Z"/><path class="mat" d="M6 11H44V49H6Z"/><path class="sky" d="M9 14H41V42H9Z"/><circle class="sol" cx="32" cy="21" r="3.500"/><path class="hill" d="M9 42V36L19 24L27 34L32 29L41 38V42Z"/></g><g transform="translate(50 0) skewY(9.090)"><path class="b" d="M0 0H50V64H0Z"/><path class="mat" d="M6 11H44V49H6Z"/><path class="eve" d="M9 14H41V42H9Z"/><circle class="sol" cx="24" cy="30" r="6"/><path class="sea" d="M9 30H41V42H9Z"/><path class="lit" d="M20 33H28V34H20ZM22 36.500H26V37.500H22Z"/></g><g transform="translate(100 8) skewY(-9.090)"><path class="a" d="M0 0H50V64H0Z"/><path class="mat" d="M6 11H44V49H6Z"/><path class="sky" d="M9 14H41V42H9Z"/><path class="sea" d="M9 42V35Q20 27 41 33V42Z"/><path class="hill" d="M28 19L34 34H22Z"/><path class="hill" d="M27 33H29V38H27Z"/><circle class="lit" cx="15" cy="21" r="3"/></g><g transform="translate(150 0) skewY(9.090)"><path class="b" d="M0 0H50V64H0Z"/><path class="mat" d="M6 11H44V49H6Z"/><path class="eve" d="M9 14H41V42H9Z"/><path class="hill" d="M9 42V38L23 22L41 40V42Z"/><path class="lit" d="M23 22L27.400 26.400L24 28L21.500 26L19 26.600Z"/><circle class="sol" cx="35" cy="20" r="3"/></g></g></defs>
+<use href="#leer"/><use href="#leer" x="200"/><g class="full" clip-path="url(#cut)"><use href="#voll"/><use href="#voll" x="200"/></g></svg>
+<div class="run"><span id="state" role="status"></span><p id="now"></p><span id="rate"></span></div></section>
 <div class="actions"><button id="toggle">Pausieren</button><button id="sync">Jetzt synchronisieren</button><button class="t" id="settings">Einstellungen</button><button class="t" id="logout">Abmelden</button></div>
-<section><dl id="facts"></dl></section>
-<section id="failed" hidden><h2 id="fh"></h2><p class="dim">Diese Dateien werden automatisch erneut versucht.</p><div id="errors"></div></section>
-<section id="odd" hidden><h2 id="oddh"></h2><p class="dim">Diese Dateien sind gesichert, aber etwas ist auffällig.</p><div id="oddl"></div></section></div>
+<section id="shrink" class="warn" hidden><h2>Im neuen Immich-Backup fehlen viele Dateien</h2><p id="shrinkt"></p><p>Hast du sie selbst gelöscht, übernimm die neue Liste. In Google Drive bleibt alles erhalten. Falls nicht, prüfe zuerst Immich.</p><button id="accept" class="q">Neue Liste übernehmen</button></section>
+<section id="hints" class="warn" hidden><div id="hintl" role="status"></div><button id="ack2" class="q">Verstanden</button></section>
+<section><dl id="stats"></dl><dl id="facts"></dl></section>
+<section id="failed" hidden><h2 id="fh" class="bad"></h2><p class="dim">Diese Dateien werden automatisch erneut versucht.</p><div id="errors" class="rows"></div></section>
+<section id="odd" hidden><h2 id="oddh"></h2><p class="dim">Diese Dateien sind gesichert, aber etwas ist auffällig.</p><div id="oddl" class="rows"></div></section></div>
 <script>
 let key='';try{key=localStorage.getItem('key')||''}catch(e){}
 function keep(k){key=k;try{localStorage.setItem('key',k)}catch(e){}}
@@ -93,7 +146,14 @@ const el=i=>document.getElementById(i),num=n=>n.toLocaleString('de-DE'),when=t=>
 const gb=n=>num(Math.round(n/1e8)/10)+' GB';
 let editing=false,cfg={},configured=false;
 const L=[['{typ}/{jahr}/{monat}-{monatsname}','Fotos und Videos, Jahr, Monat'],['{jahr}/{monat}-{monatsname}','Jahr, Monat (Fotos und Videos zusammen)'],['{typ}/{jahr}','Fotos und Videos, Jahr'],['{typ}/{jahr}/{monat}-{monatsname}/{tag}','Fotos und Videos, Jahr, Monat, Tag'],['{benutzer}/{typ}/{jahr}/{monat}-{monatsname}','Benutzer, Fotos und Videos, Jahr, Monat'],['{jahr}-{monat}','Ein Ordner je Monat'],['','Eigene Vorlage']];
-function show(id){for(const x of ['login','first','setup','main','locked'])el(x).hidden=x!==id}
+function show(id){document.body.dataset.view=id;for(const x of ['login','first','setup','main','locked'])el(x).hidden=x!==id}
+// Nur Geändertes anfassen: Sonst liest ein Screenreader alle 3 Sekunden dasselbe vor und markierter Text geht verloren
+const say=(id,t)=>{if(el(id).textContent!==t)el(id).textContent=t};
+const drawn={};
+function draw(id,data,make){const k=JSON.stringify(data);if(drawn[id]===k)return;drawn[id]=k;el(id).replaceChildren(...data.map(make))}
+const tag=(name,t)=>Object.assign(document.createElement(name),{textContent:t});
+const pair=([a,b])=>{const x=document.createElement('div');x.append(tag('dt',a),tag('dd',b));return x};
+function state(kind,t){el('hero').dataset.state=kind;say('state',t)}
 async function post(a,b){try{const r=await call(a,b||{}),d=await r.json();if(d.key)keep(d.key);
 return r.ok?'':d.error}catch(e){return 'Die App antwortet nicht.'}}
 function preview(){const p=el('preset').value;el('own').hidden=!!p;if(p)el('layout').value=p;
@@ -137,30 +197,33 @@ let actErr='';
 async function act(a){actErr=await post(a);await load()}
 for(const a of ['connect','toggle','sync','ack','logout','accept'])el(a).onclick=()=>act(a);
 el('ack2').onclick=()=>act('ack');
-const list=(id,a)=>el(id).replaceChildren(...a.map(t=>Object.assign(document.createElement('p'),{textContent:t})));
+const list=(id,a)=>draw(id,a,t=>tag('p',t));
 el('settings').onclick=openSetup;
-async function load(){if(editing)return;let r,d;try{r=await call('status');d=await r.json();if(d.key)keep(d.key)}catch(e){el('problem').textContent='Die App antwortet nicht.';return}
-if(editing)return;if(r.status===401)return show(d.setup?'first':'login');if(r.status===403){el('why').textContent=d.error;return show('locked')}
+async function load(){if(editing)return;let r,d;try{r=await call('status');d=await r.json();if(d.key)keep(d.key)}catch(e){if(editing)return;const t='Die App antwortet nicht.';if(!document.body.dataset.view)show('locked');say('why',t);say('problem',t);state('bad','Keine Verbindung');say('now','');say('rate','');return}
+if(editing)return;if(r.status===401)return show(d.setup?'first':'login');if(r.status===403){say('why',d.error);return show('locked')}
 cfg=d.cfg;configured=d.configured;el('unlink').hidden=!d.connected;if(!configured)return openSetup();show('main');
-el('code').hidden=!d.login;if(d.login){el('link').href=el('link').textContent=d.login.url;el('usercode').textContent=d.login.code}
+el('code').hidden=!d.login;if(d.login){el('link').href=d.login.url;say('link',d.login.url);say('usercode',d.login.code)}
 el('notice').hidden=!d.notice;el('off').hidden=d.connected||!!d.login;
-const pc=d.total?Math.floor(d.done/d.total*100):0;el('bar').setAttribute('aria-valuenow',pc);el('fill').setAttribute('width',d.total?d.done/d.total*400:0);el('count').textContent=d.total?num(d.done)+' von '+num(d.total)+' gesichert':'';el('pc').textContent=pc+' %';
-el('now').textContent=!d.connected?'':d.paused?'Pausiert':d.current?d.current+(d.speed?' ('+num(Math.round(d.speed/1e5)/10)+' MB/s)':''):d.total&&d.done===d.total&&!d.moving?'Alles ist gesichert.':'Wartet';
-el('problem').textContent=actErr||d.problem;
+const pc=d.total?Math.floor(d.done/d.total*100):0;el('bar').setAttribute('aria-valuenow',pc);el('fill').setAttribute('width',d.total?d.done/d.total*400:0);const count=d.total?num(d.done)+' von '+num(d.total)+' gesichert':'';say('count',count);say('pc',pc+' %');el('bar').setAttribute('aria-valuetext',pc+' %'+(count&&', '+count));
+const busy=d.connected&&!d.paused&&d.current;
+state(...!d.connected?['off','Nicht verbunden']:d.paused?['pause','Pausiert']:d.problem?['bad','Angehalten']:busy?['sync','Wird gesichert']:d.total&&d.done===d.total&&!d.moving?['ok','Alles ist gesichert']:['wait','Wartet']);
+say('now',busy||'');el('now').title=busy||'';say('rate',busy&&d.speed?num(Math.round(d.speed/1e5)/10)+' MB/s':'');
+say('problem',actErr||d.problem);
 el('hints').hidden=!d.hints.length;el('ack2').hidden=!d.rescued;list('hintl',d.hints);
-el('shrink').hidden=!d.shrink;if(d.shrink)el('shrinkt').textContent=num(d.shrink.lost)+' von '+num(d.shrink.known)+' bekannten Dateien fehlen dort. Die bisherige Liste gilt vorerst weiter.';
-el('odd').hidden=!d.odd.length;el('oddh').textContent=num(d.flagged)+' auffällig';list('oddl',d.odd.map(x=>x[0]+': '+x[1]));
-const f=[['Ausstehend',num(d.total-d.done)],['Bestand',num(d.photos)+' Fotos, '+num(d.videos)+' Videos'],['Letzter Upload',when(d.last)],['Stand der Dateiliste',when(d.dump)]];
-if(d.skipped)f.splice(1,0,['Übersprungen (im Foto enthalten)',num(d.skipped)]);
-if(d.left)f.splice(1,0,['Papierkorb und gesperrter Ordner (nicht gesichert)',num(d.left)]);
-if(d.checked<d.done)f.splice(1,0,['Mit dem Original verglichen',num(d.checked)+' von '+num(d.done)]);
+el('shrink').hidden=!d.shrink;if(d.shrink)say('shrinkt',num(d.shrink.lost)+' von '+num(d.shrink.known)+' bekannten Dateien fehlen dort. Die bisherige Liste gilt vorerst weiter.');
+el('odd').hidden=!d.odd.length;say('oddh',num(d.flagged)+' auffällig');list('oddl',d.odd.map(x=>x[0]+': '+x[1]));
+draw('stats',[['Ausstehend',num(d.total-d.done)],['Fotos im Bestand',num(d.photos)],['Videos im Bestand',num(d.videos)]],pair);
+const f=[['Letzter Upload',when(d.last)],['Stand der Dateiliste',when(d.dump)]];
+if(d.skipped)f.unshift(['Übersprungen (im Foto enthalten)',num(d.skipped)]);
+if(d.left)f.unshift(['Papierkorb und gesperrter Ordner (nicht gesichert)',num(d.left)]);
+if(d.checked<d.done)f.unshift(['Mit dem Original verglichen',num(d.checked)+' von '+num(d.done)]);
 if(d.moving)f.push(['Werden umsortiert',num(d.moving)]);
 if(d.cfg.dbcopy)f.push(['Datenbank gesichert',when(d.dbcopy)]);
 if(d.connected&&d.email)f.push(['Google-Konto',d.email]);
 if(d.quota&&d.quota.limit)f.push(['Google-Speicher',gb(+d.quota.usage)+' von '+gb(+d.quota.limit)+' belegt']);
 f.push(['Version',d.version]);
-el('facts').replaceChildren(...f.flatMap(([a,b])=>[Object.assign(document.createElement('dt'),{textContent:a}),Object.assign(document.createElement('dd'),{textContent:b})]));
-el('toggle').textContent=d.paused?'Fortsetzen':'Pausieren';el('toggle').hidden=el('sync').hidden=!d.connected;el('hero').hidden=!d.connected&&!d.total;el('toggle').className=d.paused?'':'q';el('sync').className=d.paused?'q':'';
-el('failed').hidden=!d.errors.length;el('fh').textContent=num(d.failed)+' fehlgeschlagen';
+draw('facts',f,pair);
+say('toggle',d.paused?'Fortsetzen':'Pausieren');el('toggle').hidden=el('sync').hidden=!d.connected;el('hero').hidden=!d.connected&&!d.total;el('toggle').className=d.paused?'':'q';el('sync').className=d.paused?'q':'';
+el('failed').hidden=!d.errors.length;say('fh',num(d.failed)+' fehlgeschlagen');
 list('errors',d.errors.map(x=>x[0]+': '+x[1]))}
 load();setInterval(load,3000)</script></html>
