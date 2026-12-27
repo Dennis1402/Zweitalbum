@@ -138,7 +138,7 @@ class Sums:
             self.add(data)
             start += len(data)
             if gently:  # beim Nachprüfen höchstens die halbe Zeit lesen und auf Wunsch sofort aufhören
-                if interrupted():
+                if interrupted() or get("rescan") == "1":  # auch „Jetzt synchronisieren“ wartet nicht auf ein langes Video
                     raise Paused()
                 time.sleep(min(time.time() - began, 1))
         return self
@@ -404,8 +404,9 @@ def recheck():
                 if state_of(f) != before:
                     raise RuntimeError(CHANGED)
         except (OSError, RuntimeError) as e:  # später noch einmal, die Kopie bleibt solange, wie sie ist
-            if source_gone():
-                raise for_all(e) from e
+            halt = for_all(e)  # nur einmal fragen: Die Stichprobe dahinter ist zufällig
+            if halt:
+                raise halt from e
             q("UPDATE media SET next=?, warn=? WHERE id=?", time.time() + 6 * 3600,
               "Der Vergleich mit dem Original ist nicht möglich. " + explain(e), aid)
             continue
@@ -434,9 +435,10 @@ def refresh_list(force):
             break
         try:
             active[0] = "Dateiliste wird gelesen"
+            look = print_of(dump)  # vor dem Lesen: Schreibt Immich noch daran, sieht die Datei danach anders aus
             scan(dump)
         except DumpError as e:
-            bad[dump] = (print_of(dump), str(e))
+            bad[dump] = (look, str(e))
             log("Datenbank-Backup unbrauchbar: " + str(e))
             continue
         except Shrunk as e:
@@ -482,7 +484,18 @@ def cycle(pool, seen):
         nap(20)
 
 def worker():
+    """Hält die Sicherung am Leben. Endet run() doch einmal, zum Beispiel weil der Pool kurz weg ist und schon die Behandlung
+    eines Fehlers scheitert, geht es nach einer Minute weiter. Docker startet eine App nicht neu, nur weil sie „unhealthy“ ist."""
     os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 10)  # andere Apps auf dem TrueNAS gehen vor
+    while True:
+        try:
+            run()
+        except Exception as e:
+            log(f"Unerwarteter Fehler im Hintergrund ({type(e).__name__}), neuer Anlauf in einer Minute")
+            live["problem"] = "Unerwarteter Fehler. Die Sicherung startet in einer Minute von selbst neu."
+            nap(60)
+
+def run():
     seen = {"index": 0.0, "list": 0.0}
     looked = None
     with ThreadPoolExecutor(UPLOADS, thread_name_prefix="upload") as pool:

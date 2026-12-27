@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from config import ALLOWED_HOSTS, DAY, HOST, SETUP_SECONDS, VERSION
 from drive import ApiError, Halt, connect, disconnect
 from immich import add_folder, detect, shown, within
-from store import PENDING, backup_state, get, live, log, put, q, wake
+from store import PENDING, backup_state, get, live, log, put, q, together, wake
 from sync import active, explain, moved, work
 
 def speed():
@@ -108,16 +108,18 @@ def save(c):
         raise ValueError("Bitte den Client-Schlüssel eintragen.")
     if get("cid") and text["cid"] != get("cid"):
         disconnect()
-    if pw:
-        salt = os.urandom(16)
-        put("pw", salt.hex() + ":" + hashpw(pw, salt))
-        q("DELETE FROM kv WHERE k LIKE 'sid:%'")
-    if picked:
-        put("dumps", picked[0]["dumps"])
-    for k, v in (("source", source), ("layout", text["layout"]), ("cid", text["cid"]),
-                 ("secret", text["secret"] or get("secret")), ("prefix", "1" if c.get("prefix") else "0"),
-                 ("dbcopy", "1" if c.get("dbcopy") else "0"), ("rescan", "1")):
-        put(k, v)
+    salt = os.urandom(16)
+    hashed = salt.hex() + ":" + hashpw(pw, salt) if pw else ""
+    with together():  # ganz oder gar nicht: Ein Passwort ohne Immich-Ordner wäre eine halbe Einrichtung
+        if hashed:
+            put("pw", hashed)
+            q("DELETE FROM kv WHERE k LIKE 'sid:%'")
+        if picked:
+            put("dumps", picked[0]["dumps"])
+        for k, v in (("source", source), ("layout", text["layout"]), ("cid", text["cid"]),
+                     ("secret", text["secret"] or get("secret")), ("prefix", "1" if c.get("prefix") else "0"),
+                     ("dbcopy", "1" if c.get("dbcopy") else "0"), ("rescan", "1")):
+            put(k, v)
     backup_state()
     return bool(pw)
 
@@ -329,14 +331,21 @@ class Web(BaseHTTPRequestHandler):
             return self.reply(404, {"error": "Nicht gefunden"})
         if self.headers.get("X-App") != "1":  # Schutz vor fremden Webseiten
             return self.reply(403, {"error": "Nicht erlaubt"})
-        no = self.refusal()
-        if no:
-            return self.reply(no[0], {"error": no[1], "setup": not get("pw")})
-        if self.path == "/api/folders":
-            with search_lock:
-                found = detect()
-            return self.reply(200, found)
-        self.reply(200, {"configured": bool(get("pw")), "version": VERSION, **status()})
+        data: dict[str, Any]
+        try:
+            no = self.refusal()
+            if no:
+                code, data = no[0], {"error": no[1], "setup": not get("pw")}
+            elif self.path == "/api/folders":
+                with search_lock:
+                    code, data = 200, detect()
+            else:
+                code, data = 200, {"configured": bool(get("pw")), "version": VERSION, **status()}
+        except Exception as e:  # ohne Antwort sähe es im Browser so aus, als liefe die App nicht
+            log(f"Interner Fehler ({type(e).__name__})")
+            known = isinstance(e, (OSError, sqlite3.Error))
+            code, data = 500, {"error": explain(e) if known else "Interner Fehler. Bitte versuche es noch einmal."}
+        self.reply(code, data)
 
     def login(self, password):
         ip = self.client_address[0]

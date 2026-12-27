@@ -30,9 +30,9 @@ In `truenas.yaml` steht der Tag `:2` mit `pull_policy: always`. Bei jedem Start 
 
 **Lieber selbst entscheiden?** Dann in **beiden** `image:`-Zeilen eine feste Version eintragen:
 
-- `:2.1.0` ändert sich nie, bekommt aber auch keine Sicherheitsupdates.
-- `:2.1.0-20261228` enthält dieselbe Version mit den Updates von Debian bis zu diesem Tag. Alle Tags stehen auf der [Paketseite](https://github.com/Dennis1402/Zweitalbum/pkgs/container/zweitalbum).
-- `:2.1.0-20261228@sha256:…` startet genau dieses Image, selbst wenn jemand den Tag austauschen könnte. Die fertige Angabe steht nach jeder Veröffentlichung unter **Actions** in der Zusammenfassung des Laufs.
+- `:2.1.1` ändert sich nie, bekommt aber auch keine Sicherheitsupdates.
+- `:2.1.1-20261228` enthält dieselbe Version mit den Updates von Debian bis zu diesem Tag. Alle Tags stehen auf der [Paketseite](https://github.com/Dennis1402/Zweitalbum/pkgs/container/zweitalbum).
+- `:2.1.1-20261228@sha256:…` startet genau dieses Image, selbst wenn jemand den Tag austauschen könnte. Die fertige Angabe steht nach jeder Veröffentlichung unter **Actions** in der Zusammenfassung des Laufs.
 
 Neues läuft dann erst, wenn du dort etwas anderes einträgst. Auf demselben Weg geht es innerhalb von Version 2 auf einen früheren Stand zurück. Was für und gegen `:2` spricht, steht in [SECURITY.md](SECURITY.md#was-du-wissen-musst).
 
@@ -54,7 +54,7 @@ Version 1 bekommt keine Updates mehr, auch keine Sicherheitsupdates von Debian, 
 
 ### Leserechte
 
-Zweitalbum läuft als Benutzer `568:568`. Das ist `apps`, unter dem TrueNAS auch Immich normalerweise betreibt. Meist ist deshalb nichts zu tun. Darf die App die Dateien nicht lesen, steht das nach dem Start im App-Log und auf der Statusseite: „Kein Leserecht für …“, zusammen mit dem Besitzer. Findet sie Immich bei der Einrichtung gar nicht erst, zeigt den Besitzer in der TrueNAS-Shell `ls -ln /mnt/tank/immich` (Pfad anpassen). Eine dieser drei Änderungen hilft. Nach dem Speichern startet die App neu und versucht nicht lesbare Dateien sofort noch einmal:
+Zweitalbum läuft als Benutzer `568:568`. Das ist `apps`, unter dem TrueNAS auch Immich normalerweise betreibt. Meist ist deshalb nichts zu tun. Darf die App die Dateien nicht lesen, steht das nach dem Start im App-Log und auf der Statusseite: „Kein Leserecht für …“, zusammen mit dem Besitzer. Bei der Einrichtung steht es schon unter dem Immich-Ordner. Findet die App Immich dort gar nicht erst, zeigt den Besitzer in der TrueNAS-Shell `ls -ln /mnt/tank/immich` (Pfad anpassen). Eine dieser drei Änderungen hilft. Nach dem Speichern startet die App neu und versucht nicht lesbare Dateien sofort noch einmal:
 
 | Lage | Änderung in der YAML |
 |---|---|
@@ -172,8 +172,8 @@ Vorschläge (Pull Requests) werden gebaut und geprüft, aber nie veröffentlicht
 
 | Tag | Bedeutung |
 |---|---|
-| `2.1.0` | genau diese Version, wird nie überschrieben |
-| `2.1.0-20261228` | dieselbe Version, an diesem Tag mit aktuellen Debian-Paketen neu gebaut, wird nie überschrieben |
+| `2.1.1` | genau diese Version, wird nie überschrieben |
+| `2.1.1-20261228` | dieselbe Version, an diesem Tag mit aktuellen Debian-Paketen neu gebaut, wird nie überschrieben |
 | `2` | der neueste Stand von Version 2, steht in `truenas.yaml` |
 | `latest` | der neueste Stand überhaupt |
 | `1` | letzter Stand von Version 1, wird nicht mehr verändert |

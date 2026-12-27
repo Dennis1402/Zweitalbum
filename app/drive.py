@@ -67,6 +67,8 @@ def token():
     with token_lock:
         if time.time() > live["exp"]:
             refresh = get("refresh")
+            if not refresh:  # getrennt oder abgelaufen, während diese Datei noch unterwegs war: kein Fehler der Datei
+                raise Paused()
             r = http.post(OAUTH + "/token", timeout=30, data={
                 "client_id": get("cid"), "client_secret": get("secret"),
                 "refresh_token": refresh, "grant_type": "refresh_token"})
@@ -211,9 +213,12 @@ def poll(d, mine):
             if attempt != mine:
                 return
             try:
-                r = Google().post(OAUTH + "/token", timeout=30, data={
+                answer = Google().post(OAUTH + "/token", timeout=30, data={
                     "client_id": get("cid"), "client_secret": get("secret"), "device_code": d["device_code"],
-                    "grant_type": "urn:ietf:params:oauth:grant-type:device_code"}).json()
+                    "grant_type": "urn:ietf:params:oauth:grant-type:device_code"})
+                if answer.status_code >= 500:
+                    continue  # Störung bei Google: Der Code gilt weiter
+                r = answer.json()
             except (requests.RequestException, ValueError):
                 continue  # kurz kein Netz: weiter warten
             if "refresh_token" in r:

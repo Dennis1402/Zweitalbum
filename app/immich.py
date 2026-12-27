@@ -22,8 +22,12 @@ def named(dump):
 
 def made(dump):
     """Alter eines Datenbank-Backups. Die Dateizeit ist genauer, weil im Namen die Zeitzone fehlt."""
-    changed = os.path.getmtime(dump)
-    return changed if abs(changed - named(dump)) < 1.5 * DAY else named(dump)
+    written = named(dump)
+    try:
+        changed = os.path.getmtime(dump)
+    except OSError:  # der Name ist sichtbar, die Datei aber nicht erreichbar oder gerade gelöscht
+        return written
+    return changed if abs(changed - written) < 1.5 * DAY else written
 
 def dumps_in(d):
     """Datenbank-Backups, die direkt in diesem Ordner liegen, das neueste zuletzt."""
@@ -52,16 +56,20 @@ def barrier(p, need):
         return None
     return None if os.access(p, need) else p
 
+def doors(base, dumps):
+    """Die Ordner, ohne die nichts geht: Bezeichnung, Pfad und nötiges Recht."""
+    for folder in ("", "/library", "/upload", "/uploads", "/encoded-video", "/video"):
+        yield "den Immich-Ordner", base + folder, os.X_OK
+    yield "die Datenbank-Backups von Immich", dumps, os.R_OK | os.X_OK
+
 def needed():
     """Was Zweitalbum lesen können muss: Bezeichnung, Pfad und nötiges Recht. Bei Fotos genügt eine Stichprobe."""
     base = get("source")
     if not base:
         yield "/mnt", HOST, os.R_OK | os.X_OK
         return
-    for folder in ("", "/library", "/upload", "/uploads", "/encoded-video", "/video"):
-        yield "den Immich-Ordner", base + folder, os.X_OK
     dumps = get("dumps") or base + "/backups"
-    yield "die Datenbank-Backups von Immich", dumps, os.R_OK | os.X_OK
+    yield from doors(base, dumps)
     for dump in dumps_in(dumps)[-1:]:
         yield "die Datenbank-Backups von Immich", dump, os.R_OK
     # Dateien, die schon einmal nicht lesbar waren, und die neuesten
@@ -76,10 +84,10 @@ def needed():
         except RuntimeError:  # falscher oder fehlender Pfad, das steht bei der Datei selbst
             pass
 
-def no_access():
+def no_access(places=None):
     """Klare Meldung, wenn Zweitalbum die Dateien von Immich nicht lesen darf, sonst None. Sie steht auch im App-Log und
     nennt deshalb nur Benutzernummern und Rechte, keine Pfade."""
-    for what, p, need in needed():
+    for what, p, need in needed() if places is None else places:
         closed = barrier(p, need)
         if closed:
             try:
@@ -103,7 +111,8 @@ def watch_access():
 def entry(d, dumps_dir=None):
     dumps_dir = dumps_dir or d + "/backups"
     dumps = dumps_in(dumps_dir)
-    return {"path": shown(d), "backup": made(dumps[-1]) if dumps else 0, "dumps": dumps_dir}
+    return {"path": shown(d), "backup": made(dumps[-1]) if dumps else 0, "dumps": dumps_dir,
+            "closed": no_access(doors(d, dumps_dir)) or ""}
 
 def detect():
     """Sucht Immich-Datenordner unter /mnt: erkennbar an ihren Unterordnern oder am Datenbank-Backup."""
