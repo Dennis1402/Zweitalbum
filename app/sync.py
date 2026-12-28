@@ -6,8 +6,8 @@ from typing import Any
 import requests
 from config import CHECK_BYTES, CHUNK, DAY, DRIVE, FOLDER, HOST, UPLOAD, UPLOADS
 from drive import ApiError, Halt, Lost, Paused, change, check, find, folder, google, http, info, move, pages, paths, quoted, reserve, token
-from immich import (DumpError, Shrunk, bad, dumps_in, newest_dump, no_access, open_original, present, print_of, same_size,
-                    scan, watch_access, within)
+from immich import (DumpError, Shrunk, bad, dumps_in, newest_dump, no_access, open_dump, open_original, present, print_of,
+                    same_size, scan, watch_access)
 from store import PENDING, UNCHECKED, backup_state, get, live, lock, log, put, q, together, wake
 
 active: dict[int, str] = {}
@@ -251,11 +251,6 @@ def upload(row):
             discard(aid, there["id"])
         raise RuntimeError(CHANGED if changed else "Die Prüfsumme stimmt nicht, die Datei wird neu hochgeladen")
     return {"fid": there["id"], "md5": there["md5Checksum"], "size": size, "warn": remark(sums, mark)}
-
-def open_dump(path):
-    if not within(os.path.realpath(path), os.path.realpath(HOST)):
-        raise RuntimeError("Das Datenbank-Backup liegt außerhalb von /mnt")
-    return open(path, "rb")
 
 def discard(aid, fid):
     """Eine nachweislich falsche eigene Kopie kommt in den Papierkorb von Drive. Endgültig gelöscht wird nie etwas."""

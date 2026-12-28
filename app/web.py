@@ -275,15 +275,22 @@ class Web(BaseHTTPRequestHandler):
             c = None
         return ("sid:" + digest(c.value) if c else ""), digest(self.headers.get("X-Key", ""))
 
+    def foreign(self):
+        """Aufruf nicht über eine Heimnetz-Adresse? Dann die Meldung, sonst None."""
+        if at_home(self.headers.get("Host", "")) and private(self.client_address[0]):
+            return None
+        return 403, ("Öffne die Seite über die IP-Adresse deines TrueNAS,"
+                     " zum Beispiel http://192.168.1.10:30490.")
+
     def refusal(self):
         """Grund, warum die Anfrage abgelehnt wird, sonst None."""
+        no = self.foreign()
+        if no:
+            return no
         sid, key = self.session()
         if get("pw"):
             until, _, known = (sid and get(sid) or "0 ").partition(" ")
             return None if float(until) > time.time() and hmac.compare_digest(known, key) else (401, "Bitte anmelden")
-        if not at_home(self.headers.get("Host", "")) or not private(self.client_address[0]):
-            return 403, ("Öffne die Seite für die Einrichtung über die IP-Adresse deines TrueNAS,"
-                         " zum Beispiel http://192.168.1.10:30490.")
         if time.monotonic() - STARTED > SETUP_SECONDS:
             return 403, ("Die Ersteinrichtung ist aus Sicherheitsgründen nur in der ersten Stunde nach dem Start möglich."
                          " Starte die App in TrueNAS neu.")
@@ -292,7 +299,8 @@ class Web(BaseHTTPRequestHandler):
                 claim["seen"] = time.monotonic()
             elif claim["who"] and time.monotonic() - claim["seen"] < 900:
                 return 403, ("Die Einrichtung läuft gerade in einem anderen Browser oder auf einem anderen Gerät. Mach dort"
-                             " weiter. Warst du das nicht, starte die App in TrueNAS neu.")
+                             " weiter. Ist dieser Browser nicht mehr offen, warte eine Viertelstunde oder starte die App"
+                             " in TrueNAS neu.")
             else:
                 return 401, "Bitte gib den Einrichtungscode aus dem App-Log ein."
         return None
@@ -331,6 +339,9 @@ class Web(BaseHTTPRequestHandler):
             return self.reply(404, {"error": "Nicht gefunden"})
         if self.headers.get("X-App") != "1":  # Schutz vor fremden Webseiten
             return self.reply(403, {"error": "Nicht erlaubt"})
+        no = self.foreign()
+        if no:
+            return self.reply(no[0], {"error": no[1], "setup": not get("pw")})
         data: dict[str, Any]
         try:
             no = self.refusal()
@@ -383,6 +394,9 @@ class Web(BaseHTTPRequestHandler):
         self.path = self.path.partition("?")[0]
         if self.headers.get("X-App") != "1":
             return self.reply(403, {"error": "Nicht erlaubt"})
+        no = self.foreign()
+        if no:
+            return self.reply(no[0], {"error": no[1]})
         cookie, extra = None, {}
         try:
             body = self.body()
