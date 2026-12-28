@@ -86,6 +86,7 @@ def setup_code():
     assert visitor.post(URL + "api/code", json={"code": code}, timeout=9).status_code == 429, "Raten wird gebremst"
     r = web.post(URL + "api/code", json={"code": code}, headers={"Host": "boese.example"}, timeout=9)
     assert r.status_code == 403 and "IP-Adresse" in r.json()["error"]
+    assert web.get(URL + "api/status", headers={"Host": "boese.example"}, timeout=9).status_code == 403
     assert web.post(URL + "api/code", json={"code": code}, headers={"X-App": None}, timeout=9).status_code == 403
     assert post("code", code=f" {code.lower().replace('-', ' ')} ").ok, "Schreibweise ist egal"
     assert not status()["configured"]
@@ -331,11 +332,62 @@ def links():
         f.write("PRIVAT")
     os.symlink(os.path.abspath("data/state.db"), f"{SRC}/upload/u1/s8.jpg")
     asset("s8", "s8.jpg", "IMAGE", DAY, "/data/upload/u1/s8.jpg")
+    os.makedirs("mnt/tank/fotos", exist_ok=True)
+    os.symlink(os.path.abspath("mnt/.ix-apps/app_mounts/andere/config.jpg"), "mnt/tank/fotos/ueber-link.jpg")
+    asset("s9", "s9.jpg", "IMAGE", DAY, "/mnt/tank/fotos/ueber-link.jpg", library="L")
     backup()
     connected()
-    until(lambda: status()["done"] == 1 and status()["failed"] == 8 and idle(), "nur das echte Foto")
+    until(lambda: status()["done"] == 1 and status()["failed"] == 9 and idle(), "nur das echte Foto")
     assert set(g.media()) == {"p0"}
     ok("Verknüpfungen und Pfade, die aus dem Immich-Ordner führen, werden abgelehnt")
+
+
+def foreign_host_after_setup():
+    ready()
+    connected()
+    until(lambda: status()["done"] == 1 and idle(), "erste Sicherung")  # sonst träfe der nächste Neustart eine laufende Anfrage
+    headers = {"Host": "boese.example", "X-App": "1", "X-Key": web.headers["X-Key"],
+               "Cookie": "immich_gdrive=" + web.cookies["immich_gdrive"]}
+    assert requests.get(URL + "api/status", headers=headers, timeout=9).status_code == 403
+    assert requests.post(URL + "api/toggle", json={}, headers=headers, timeout=9).status_code == 403
+    assert requests.post(URL + "api/login", json={"password": PASSWORD}, headers={"Host": "boese.example", "X-App": "1"}, timeout=9).status_code == 403
+    assert status()["paused"] is False
+    port = URL.rsplit(":", 1)[1].strip("/")
+    for host in ("192.168.178.20", "truenas", "truenas.local", "truenas.fritz.box", "100.101.102.103", "[fd00::5]"):
+        assert requests.get(URL + "api/status", headers={**headers, "Host": f"{host}:{port}"}, timeout=9).ok, host
+    ready(ALLOWED_HOSTS="fotos.example.de")
+    connected()
+    until(lambda: status()["done"] == 1 and idle(), "zweite Sicherung")
+    headers.update({"Host": "fotos.example.de", "X-Key": web.headers["X-Key"], "Cookie": "immich_gdrive=" + web.cookies["immich_gdrive"]})
+    assert requests.get(URL + "api/status", headers=headers, timeout=9).ok
+    assert requests.get(URL + "api/status", headers={**headers, "Host": "boese.example"}, timeout=9).status_code == 403
+    ok("auch nach der Einrichtung nur über eine Heimnetz-Adresse")
+
+
+def dump_links():
+    ready()
+    connected()
+    until(lambda: status()["done"] == 1 and idle(), "erste Sicherung")
+    # Ein gültiges fremdes Backup mit einem Foto mehr: Würde die App der Verknüpfung folgen, käme es in Drive an
+    os.makedirs("mnt/tank", exist_ok=True)
+    outside = "mnt/tank/fremd.sql.gz"
+    asset("fremd", "fremd.jpg", "IMAGE", DAY, "/data/upload/u1/fremd.jpg", b"fremd")
+    newest = os.path.basename(backup())
+    os.rename(f"{SRC}/backups/{newest}", outside)
+    os.symlink(os.path.abspath(outside), f"{SRC}/backups/{newest}")
+    post("sync")
+    until(lambda: idle() and status()["hints"], "Hinweis auf unbrauchbares Backup")
+    assert status()["done"] == 1 and status()["total"] == 1 and set(g.media()) == {"p0"}
+    os.remove(f"{SRC}/backups/{newest}")
+    fifo = f"{SRC}/backups/immich-db-backup-20990101T020000-v4.0.0-pg14.19.sql.gz"
+    os.mkfifo(fifo)
+    begin = time.time()
+    assert web.get(URL + "api/status", timeout=5).ok and time.time() - begin < 3
+    post("sync")
+    until(lambda: idle(), "nach der Pipe weiter erreichbar")
+    assert time.time() - begin < 20
+    os.remove(fifo)
+    ok("Datenbank-Backup als Verknüpfung oder Pipe: nichts Fremdes gelesen, die App bleibt erreichbar")
 
 
 def only_google():
@@ -402,7 +454,7 @@ def no_traces():
     ok("keine Geheimnisse in Antworten, nach dem Trennen auch nicht auf dem Datenträger")
 
 
-ALL = [setup_code, takeover, brute_force, stolen_session, foreign_pages, odd_requests, slow_connections, links, only_google, no_traces]
+ALL = [setup_code, takeover, brute_force, stolen_session, foreign_pages, foreign_host_after_setup, odd_requests, slow_connections, links, dump_links, only_google, no_traces]
 try:
     for test in ALL:
         if len(sys.argv) == 1 or test.__name__ in sys.argv[1:]:

@@ -1,5 +1,5 @@
 """Immich: Datenordner finden, Datenbank-Backups lesen und Originale öffnen. Alles nur lesend."""
-import glob, gzip, heapq, json, os, re, sqlite3, stat, time, zlib
+import errno, glob, gzip, heapq, json, os, re, sqlite3, stat, time, zlib
 from datetime import datetime, timezone
 from typing import Any
 from config import DAY, HELP, HOST, MONTHS
@@ -222,7 +222,13 @@ def read_dump(dump, work):
         batch.clear()
 
     try:
-        with gzip.open(dump, "rb") as f:
+        raw = open_dump(dump)
+    except (RuntimeError, OSError) as e:  # auch eine Verknüpfung ins Leere oder im Kreis und ein Socket
+        if isinstance(e, OSError) and e.errno not in (errno.ENOENT, errno.ELOOP, errno.ENXIO):
+            raise
+        raise DumpError("Die Datei ist keine normale Datei im Backup-Ordner.") from e
+    try:
+        with gzip.open(raw, "rb") as f:
             for line in f:
                 if copying:
                     if line == b"\\.\n":
@@ -263,6 +269,8 @@ def read_dump(dump, work):
                     complete = seen == {"asset", "user"}
     except (EOFError, zlib.error, gzip.BadGzipFile) as e:
         raise DumpError("Die Datei ist beschädigt oder unvollständig.") from e
+    finally:
+        raw.close()
     if not complete:
         raise DumpError("Die Datei endet zu früh oder enthält keine Dateiliste.")
     flush()
@@ -279,7 +287,9 @@ def local(path):
     if path.startswith("ext:"):  # gehört laut Immich zu einer externen Bibliothek
         path = path.removeprefix("ext:")
         p = HOST + path[4:]
-        if not path.startswith("/mnt/") or within(p, HOST + "/.ix-apps") or not os.path.exists(p):
+        # Auch der aufgelöste Pfad: Eine Verknüpfung darf nicht nach .ix-apps zeigen, sonst läse die App fremde App-Daten
+        if (not path.startswith("/mnt/") or within(p, HOST + "/.ix-apps") or not os.path.exists(p)
+                or within(os.path.realpath(p), host + "/.ix-apps")):
             raise RuntimeError("Externe Bibliothek nicht erreichbar: " + path)
         return p, host
     own = "library|upload|encoded-video"
@@ -296,20 +306,36 @@ def local(path):
         return HOST + path[4:], os.path.realpath(get("source"))
     raise RuntimeError("Immich-Ordner nicht gefunden: " + os.path.dirname(path))
 
-def open_original(path):
-    """Öffnet ein Original nur lesend. Verknüpfungen nach außen und Sonderdateien werden abgelehnt."""
-    p, root = local(path)
-    fd = os.open(p, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+def opened(path, root):
+    """Öffnet nur eine normale Datei, deren tatsächlich geöffneter Pfad in root und unter /mnt bleibt."""
+    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)  # O_NONBLOCK: eine Pipe blockiert nicht
     try:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise RuntimeError("Keine normale Datei: " + shown(p))
+            raise RuntimeError("Keine normale Datei: " + shown(path))
         real = os.readlink(f"/proc/self/fd/{fd}")  # der tatsächlich geöffnete Pfad, nicht der behauptete
         if not within(real, root) or not within(real, os.path.realpath(HOST)):
-            raise RuntimeError("Der Pfad führt aus dem Immich-Ordner heraus: " + shown(p))
-        return os.fdopen(fd, "rb")
+            raise RuntimeError("Der Pfad führt aus dem erlaubten Ordner heraus: " + shown(path))
+        return fd, real
     except BaseException:
         os.close(fd)
         raise
+
+def open_original(path):
+    """Öffnet ein Original nur lesend. Verknüpfungen nach außen und Sonderdateien werden abgelehnt."""
+    p, root = local(path)
+    fd, real = opened(p, root)
+    if path.startswith("ext:") and within(real, os.path.realpath(HOST) + "/.ix-apps"):
+        os.close(fd)
+        raise RuntimeError("Externe Bibliothek nicht erreichbar: " + path.removeprefix("ext:"))
+    return os.fdopen(fd, "rb")
+
+def open_dump(path):
+    """Öffnet ein Datenbank-Backup nur, wenn es eine normale Datei im eigenen Ordner ist."""
+    root = os.path.realpath(os.path.dirname(os.path.abspath(path)))
+    if not within(root, os.path.realpath(HOST)):
+        raise RuntimeError("Das Datenbank-Backup liegt außerhalb von /mnt")
+    fd, _ = opened(path, root)
+    return os.fdopen(fd, "rb")
 
 def present(path):
     try:
@@ -335,7 +361,10 @@ def capture_date(x):
 bad: dict[str, tuple[Any, str]] = {}  # Datenbank-Backups, die sich als unbrauchbar erwiesen haben: Pfad -> (Kennzeichen, Grund)
 
 def print_of(dump):
-    st = os.stat(dump)
+    try:
+        st = os.stat(dump)
+    except OSError:  # Verknüpfung ins Leere: dann zählt sie selbst
+        st = os.lstat(dump)
     return st.st_mtime_ns, st.st_size
 
 def newest_dump():

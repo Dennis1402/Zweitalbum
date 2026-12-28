@@ -25,11 +25,13 @@ section>:first-child,.body>:first-child,.body>:first-child>:first-child{margin-t
 /* Formulare */
 .f{margin:1.1rem 0}label{display:block;font-weight:550}.f small{display:block;margin-top:.4rem}
 select,input:not([type=checkbox]){display:block;width:100%;min-height:2.875rem;margin-top:.4rem;font:inherit;padding:.6rem .8rem;border:1px solid var(--edge);border-radius:.7rem;background:var(--well);color:var(--fg)}
+input[aria-invalid=true],select[aria-invalid=true]{border-color:var(--bad)}
 select{appearance:none;padding-right:2.4rem;text-overflow:ellipsis;background-repeat:no-repeat;background-size:.4rem .4rem;background-position:right 1.25rem center,right .85rem center;
 background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(-45deg,transparent 50%,var(--dim) 50%)}
 select:disabled{color:var(--dim)}::placeholder{color:var(--dim);opacity:1}
 input[type=file]{padding:.45rem}::file-selector-button{font:inherit;font-weight:550;color:var(--link);background:var(--soft);border:0;border-radius:.45rem;padding:.35rem .8rem;margin-right:.75rem;cursor:pointer}
-.c{display:grid;grid-template-columns:auto 1fr;gap:0 .75rem;margin:1.1rem 0}.c input{margin:.15rem 0 0;width:1.25rem;height:1.25rem;accent-color:var(--ring)}.c small{grid-column:2;margin-top:.15rem}
+.c{display:grid;grid-template-columns:auto 1fr;gap:0 .75rem;margin:1.1rem 0}.c input{margin:.15rem 0 0;width:1.4rem;height:1.4rem;accent-color:var(--ring)}.c small{grid-column:2;margin-top:.15rem}
+#picked{margin:.45rem 0 0;overflow-wrap:anywhere}
 #scode{font-size:1.25rem;letter-spacing:.08em;text-transform:uppercase}
 #example{background:var(--well);border:1px solid var(--line);border-radius:.7rem;padding:.7rem .8rem;font-size:.875rem}
 details{margin:1.1rem 0}summary{cursor:pointer;color:var(--link);font-weight:550;padding:.25rem 0;border-radius:.3rem}
@@ -85,8 +87,8 @@ body{padding-top:2.25rem}section{padding:1.5rem 1.75rem}#hero{padding:1.75rem}#p
 @media(forced-colors:active){#state{border:1px solid}#bar{forced-color-adjust:none}}
 </style><header><img src="/icon.svg" alt="" width="52" height="52"><div><h1>Zweitalbum</h1><p class="dim">Sichert deine Immich-Fotos und ‑Videos in Google Drive</p></div></header>
 <section id="locked" hidden><p class="bad" id="why" role="alert"></p></section>
-<form id="login" hidden><section><div class="f"><label for="lpw">Passwort</label><input id="lpw" type="password" autocomplete="current-password" aria-describedby="lmsg" required></div>
-<p id="lmsg" class="bad" role="alert"></p><button>Anmelden</button></section></form>
+<form id="login" hidden><section><div class="f"><label for="lpw">Passwort</label><input id="lpw" type="password" autocomplete="current-password" aria-describedby="lmsg lhint" required></div>
+<p id="lmsg" class="bad" role="alert"></p><p id="lhint"><small>Passwort vergessen: App in TrueNAS löschen und neu installieren. Die Dateien in Google Drive bleiben erhalten.</small></p><button>Anmelden</button></section></form>
 
 <form id="first" hidden autocomplete="off"><section><h2>Zweitalbum einrichten</h2><div class="f"><label for="scode">Einrichtungscode</label><input id="scode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK" aria-describedby="smsg scodeh" required></div>
 <p id="scodeh"><small>Der Code steht im App-Log: in TrueNAS unter Apps auf „zweitalbum“ tippen, dann unter Workloads beim Container „zweitalbum“ das Log öffnen. So kann niemand sonst in deinem Netz die App für sich einrichten.</small></p>
@@ -94,7 +96,7 @@ body{padding-top:2.25rem}section{padding:1.5rem 1.75rem}#hero{padding:1.75rem}#p
 
 <form id="setup" hidden autocomplete="off">
 <section><h2>Immich</h2><div class="body">
-<div class="f"><label for="source">Immich-Ordner</label><select id="source"></select></div>
+<div class="f"><label for="source">Immich-Ordner</label><select id="source" aria-describedby="picked"></select><p id="picked" class="dim" hidden></p></div>
 <p id="wait" class="dim" role="status" hidden>Hier gibt es noch kein Datenbank-Backup. Du kannst trotzdem alles einrichten: Die Sicherung startet, sobald Immich sein erstes Backup macht, normalerweise nachts um 2 Uhr.</p>
 <p id="closed" class="bad" role="status" hidden></p>
 <p id="none" class="bad" role="status" hidden></p>
@@ -174,7 +176,7 @@ function fill(list){folders=list=[...list];if(cfg.source&&configured&&!list.some
 el('source').replaceChildren(...list.map(x=>new Option(x.path+(x.own?'':x.closed?' (kein Leserecht)':x.backup?' (Backup vom '+new Date(x.backup*1000).toLocaleDateString('de-DE')+')':' (noch kein Backup)'),x.path)));
 if(configured)el('source').value=cfg.source;if(!list.length)el('source').replaceChildren(new Option('Nichts gefunden',''));
 el('source').disabled=el('save').disabled=!list.length;hint()}
-function hint(){const x=folders.find(x=>x.path===el('source').value);const no=x&&x.closed||'';el('closed').hidden=!no;el('closed').textContent=no;el('wait').hidden=!x||!!no||!!x.backup}
+function hint(){const x=folders.find(x=>x.path===el('source').value);const no=x&&x.closed||'';el('closed').hidden=!no;el('closed').textContent=no;el('wait').hidden=!x||!!no||!!x.backup;el('picked').hidden=!x;el('picked').textContent=x?x.path:''}
 el('source').onchange=hint;
 el('check').onclick=async()=>{el('perr').textContent='';try{const r=await call('folder',{path:el('path').value}),d=await r.json();
 if(!r.ok){el('perr').textContent=d.error;return}fill(d.folders);el('source').value=d.folders[0].path;hint();el('none').hidden=true;el('hand').open=false}catch(e){el('perr').textContent=DEAD}};
@@ -186,16 +188,17 @@ el('preset').replaceChildren(...L.map(([v,t])=>new Option(t,v)));
 const l=cfg.layout||L[0][0];el('preset').value=L.some(x=>x[0]===l)?l:'';el('layout').value=l;
 el('cid').value=cfg.cid||'';el('prefix').checked=!!cfg.prefix;el('dbcopy').checked=!!cfg.dbcopy;
 el('how').open=!configured;el('secret').placeholder=configured?'unverändert':'';el('password').placeholder=configured?'unverändert':'';
-el('pwl').textContent=configured?'Neues Passwort':'Passwort festlegen';el('save').textContent=configured?'Speichern':'Speichern und starten';
+el('pwl').textContent=configured?'Neues Passwort':'Passwort festlegen';el('pwh').textContent=configured?'Mindestens 10 Zeichen. Leer lassen, wenn es bleiben soll.':'Mindestens 10 Zeichen';el('save').textContent=configured?'Speichern':'Speichern und starten';
 el('cancel').hidden=!configured;preview();search()}
 el('json').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text()),c=j.installed||j.web||j;
 if(!c.client_id||!c.client_secret)throw 0;el('cid').value=c.client_id;el('secret').value=c.client_secret;other();el('msg').textContent=''}catch(x){el('msg').textContent='Diese Datei enthält keine Google-Zugangsdaten.'}};
 el('setup').onsubmit=async e=>{e.preventDefault();const b={prefix:el('prefix').checked,dbcopy:el('dbcopy').checked};
 for(const k of ['password','old','source','layout','cid','secret'])b[k]=el(k).value;
-el('save').disabled=true;const err=await post('setup',b);el('save').disabled=false;el('msg').textContent=err;if(err)return;
+el('save').disabled=true;const err=await post('setup',b);el('save').disabled=false;el('msg').textContent=err;const wrong=!err||!err.includes('Passwort')?'':err.includes('bisherige')?'old':'password';
+for(const k of ['old','password'])el(k).setAttribute('aria-invalid',k===wrong);if(wrong)el(wrong).focus();if(err)return;
 editing=false;await act('connect')};
-el('login').onsubmit=async e=>{e.preventDefault();const err=await post('login',{password:el('lpw').value});el('lmsg').textContent=err;if(!err){el('lpw').value='';load()}};
-el('first').onsubmit=async e=>{e.preventDefault();const err=await post('code',{code:el('scode').value});el('smsg').textContent=err;if(!err){el('scode').value='';load()}};
+el('login').onsubmit=async e=>{e.preventDefault();const err=await post('login',{password:el('lpw').value});el('lmsg').textContent=err;el('lpw').setAttribute('aria-invalid',err?'true':'false');if(err)el('lpw').focus();else{el('lpw').value='';load()}};
+el('first').onsubmit=async e=>{e.preventDefault();const err=await post('code',{code:el('scode').value});el('smsg').textContent=err;el('scode').setAttribute('aria-invalid',err?'true':'false');if(err)el('scode').focus();else{el('scode').value='';load()}};
 el('cancel').onclick=()=>{editing=false;load()};
 el('unlink').onclick=async()=>{if(!confirm('Google-Konto wirklich trennen?\n\nNeue Fotos werden erst wieder gesichert, wenn du dich neu verbindest. Bereits Gesichertes bleibt in Google Drive.'))return;await post('disconnect');editing=false;load()};
 let actErr='',actAt=0,loading=null;

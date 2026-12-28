@@ -82,7 +82,11 @@ class Google(BaseHTTPRequestHandler):
         self.out(code, {"error": {"code": code, "message": "Nachbau", "errors": [{"reason": reason}]}})
 
     def handle_any(self):
-        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        length = int(self.headers.get("Content-Length", 0))
+        body = self.rfile.read(length)
+        if len(body) < length:  # ein Test hat die App mitten in der Anfrage beendet
+            self.close_connection = True
+            return
         with guard:
             try:
                 self.answer(body)

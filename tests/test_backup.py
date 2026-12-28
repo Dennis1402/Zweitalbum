@@ -847,7 +847,7 @@ def restore():
 def parser():
     """Der Leser der Datenbank-Backups für sich, mit Zeilen, die Immich so schreiben kann."""
     a = lab.load()
-    name = "tricky.sql.gz"
+    name = os.path.abspath(lab.SRC + "/backups/tricky.sql.gz")
 
     def read(text):
         with gzip.open(name, "wb") as f:
