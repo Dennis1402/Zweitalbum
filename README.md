@@ -120,6 +120,7 @@ Wer das Projekt kopiert, braucht eigene Seiten und eigene Zugangsdaten.
 - Alben, Personen und Benutzer lassen sich nur mit der Option „Datenbank mitsichern“ wiederherstellen.
 - „Übersprungen (im Foto enthalten)“ sind Videoteile von Android Motion Photos. Sie stecken unverändert im gesicherten Foto.
 - Google erlaubt 750 GB Upload pro Tag.
+- Die App antwortet nur auf Adressen aus dem Heimnetz: IP-Adressen, kurze Namen wie `truenas` und Namen auf `.local`, `.lan`, `.home`, `.internal`, `.home.arpa` oder `.fritz.box`. Nutzt du einen anderen Namen, zum Beispiel eine eigene Domain oder `….ts.net`, ergänze ihn in der YAML beim Dienst `zweitalbum`: `environment: {ALLOWED_HOSTS: "fotos.example.de"}`. Mehrere Namen trennt ein Leerzeichen.
 - Passwort vergessen: App löschen und neu installieren. Vorhandene Dateien in Drive werden wiedererkannt.
 
 ## Wiederherstellen

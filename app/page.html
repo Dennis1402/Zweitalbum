@@ -194,7 +194,8 @@ el('json').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].tex
 if(!c.client_id||!c.client_secret)throw 0;el('cid').value=c.client_id;el('secret').value=c.client_secret;other();el('msg').textContent=''}catch(x){el('msg').textContent='Diese Datei enthält keine Google-Zugangsdaten.'}};
 el('setup').onsubmit=async e=>{e.preventDefault();const b={prefix:el('prefix').checked,dbcopy:el('dbcopy').checked};
 for(const k of ['password','old','source','layout','cid','secret'])b[k]=el(k).value;
-el('save').disabled=true;const err=await post('setup',b);el('save').disabled=false;el('msg').textContent=err;el('password').setAttribute('aria-invalid',err&&err.includes('Passwort')?'true':'false');if(err){if(err.includes('Passwort'))el('password').focus();return}
+el('save').disabled=true;const err=await post('setup',b);el('save').disabled=false;el('msg').textContent=err;const wrong=!err||!err.includes('Passwort')?'':err.includes('bisherige')?'old':'password';
+for(const k of ['old','password'])el(k).setAttribute('aria-invalid',k===wrong);if(wrong)el(wrong).focus();if(err)return;
 editing=false;await act('connect')};
 el('login').onsubmit=async e=>{e.preventDefault();const err=await post('login',{password:el('lpw').value});el('lmsg').textContent=err;el('lpw').setAttribute('aria-invalid',err?'true':'false');if(err)el('lpw').focus();else{el('lpw').value='';load()}};
 el('first').onsubmit=async e=>{e.preventDefault();const err=await post('code',{code:el('scode').value});el('smsg').textContent=err;el('scode').setAttribute('aria-invalid',err?'true':'false');if(err)el('scode').focus();else{el('scode').value='';load()}};

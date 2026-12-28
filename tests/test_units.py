@@ -4,6 +4,7 @@ import ast
 import itertools
 import os
 import re
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -486,6 +487,44 @@ def dump_just_finished():
     ok("Datenbank-Backup wird während des Lesens fertig")
 
 
+def odd_dumps():
+    """Was kein normales Backup ist, darf das nächstältere nicht aufhalten."""
+    folder = os.path.abspath(lab.SRC + "/backups")
+    good, odd = (f"{folder}/immich-db-backup-{day}T020000-v4.0.0-pg14.19.sql.gz" for day in ("20260101", "20260102"))
+    with open(good, "wb") as f:
+        f.write(b"x")
+    real, read = sync.scan, []
+
+    def scan(path):
+        with sqlite3.connect(":memory:") as work:
+            if path == odd:
+                a.immich.read_dump(path, work)
+        read.append(path)
+
+    def listen(path):
+        os.chdir(folder)  # der Pfad eines Sockets darf nur kurz sein
+        try:
+            with socket.socket(socket.AF_UNIX) as s:
+                s.bind(os.path.basename(path))
+        finally:
+            os.chdir(lab.WORK)
+
+    try:
+        sync.scan = scan
+        for make in (lambda p: os.symlink(folder + "/fehlt", p), lambda p: os.symlink(p, p), os.mkfifo, listen, os.mkdir):
+            make(odd)
+            sync.refresh_list(True)
+            assert read.pop() == good and store.get("bad") == "Die Datei ist keine normale Datei im Backup-Ordner.", store.get("bad")
+            os.rmdir(odd) if os.path.isdir(odd) else os.remove(odd)
+            a.immich.bad.clear()
+    finally:
+        sync.scan = real
+        store.live.pop("read", None)
+        store.q("DELETE FROM kv WHERE k='bad'")
+        os.remove(good)
+    ok("tote Verknüpfung, Pipe, Socket oder Ordner statt Backup: das nächstältere zählt")
+
+
 def changing_sample():
     """Ob der ganze Ordner fehlt, zeigt eine zufällige Stichprobe. Sie darf nur einmal gefragt werden."""
     store.put("refresh", TOKEN)
@@ -621,7 +660,7 @@ def same_names():
 
 
 ALL = [modules, page, foreign_storage, unreadable_immich, disconnect_while_polling, late_access_token, backups_in_parallel, clicks_while_working, google_hiccup,
-       logged_out_upload, dump_just_finished, changing_sample, half_setup, failing_status, same_names, never_dies]
+       logged_out_upload, dump_just_finished, odd_dumps, changing_sample, half_setup, failing_status, same_names, never_dies]
 for test in ALL:
     if len(sys.argv) == 1 or test.__name__ in sys.argv[1:]:
         test()

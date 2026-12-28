@@ -10,7 +10,7 @@
   - Nach fünf falschen Versuchen muss das jeweilige Gerät warten, jedes Mal doppelt so lang, höchstens 15 Minuten.
   - Eine Anmeldung gilt 30 Tage und besteht aus Cookie und einem zweiten Schlüssel im Browser. Eines allein genügt nicht.
   - Die Einrichtung braucht einen zufälligen Einmalcode, der nur im App-Log steht. Ohne ihn lassen sich weder Passwort noch Immich-Ordner oder Google-Konto festlegen. Er gilt für eine Einrichtung und bis zum nächsten Start, und Raten wird gebremst. Außerdem geht die Einrichtung nur in der ersten Stunde nach dem Start, nur aus dem Heimnetz und nur in einem Browser zur selben Zeit.
-  - Die Seite und die Schnittstelle nehmen nur Aufrufe über eine Heimnetz-Adresse an, auch nach der Einrichtung.
+  - Daten und Aktionen gibt es nur über eine Heimnetz-Adresse, auch nach der Einrichtung. Andere Namen lassen sich mit `ALLOWED_HOSTS` [freigeben](README.md#gut-zu-wissen).
   - Fremde Webseiten können keine Aktionen auslösen, und eingeschleuster Code wird vom Browser nicht ausgeführt.
 - **Das Log** enthält nur Zahlen, Fehlerarten und bei fehlendem Leserecht die Nummern von Benutzer und Besitzer, keine Dateinamen, Adressen oder Zugangsdaten. Einzige Ausnahme ist der Einrichtungscode, der nach der Einrichtung wertlos ist.
 - **Das Image** enthält nur signierte Debian-Pakete und den Code aus diesem Repository. Die genaue Stückliste liegt im Image unter `/usr/share/zweitalbum.cdx.json`. Veröffentlicht wird erst, wenn alle Tests bestanden sind und kein Sicherheitsupdate von Debian fehlt. Ausgenommen sind Lücken, die Debian als „low“ oder „medium“ einstuft.

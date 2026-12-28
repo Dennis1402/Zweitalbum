@@ -1,5 +1,5 @@
 """Immich: Datenordner finden, Datenbank-Backups lesen und Originale öffnen. Alles nur lesend."""
-import glob, gzip, heapq, json, os, re, sqlite3, stat, time, zlib
+import errno, glob, gzip, heapq, json, os, re, sqlite3, stat, time, zlib
 from datetime import datetime, timezone
 from typing import Any
 from config import DAY, HELP, HOST, MONTHS
@@ -223,7 +223,9 @@ def read_dump(dump, work):
 
     try:
         raw = open_dump(dump)
-    except RuntimeError as e:
+    except (RuntimeError, OSError) as e:  # auch eine Verknüpfung ins Leere oder im Kreis und ein Socket
+        if isinstance(e, OSError) and e.errno not in (errno.ENOENT, errno.ELOOP, errno.ENXIO):
+            raise
         raise DumpError("Die Datei ist keine normale Datei im Backup-Ordner.") from e
     try:
         with gzip.open(raw, "rb") as f:
@@ -359,7 +361,10 @@ def capture_date(x):
 bad: dict[str, tuple[Any, str]] = {}  # Datenbank-Backups, die sich als unbrauchbar erwiesen haben: Pfad -> (Kennzeichen, Grund)
 
 def print_of(dump):
-    st = os.stat(dump)
+    try:
+        st = os.stat(dump)
+    except OSError:  # Verknüpfung ins Leere: dann zählt sie selbst
+        st = os.lstat(dump)
     return st.st_mtime_ns, st.st_size
 
 def newest_dump():

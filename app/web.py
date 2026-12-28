@@ -148,7 +148,7 @@ def private(address):
         "100.64.0.0/10" if ip.version == 4 else "fe80::/10")
 
 def at_home(host):
-    """Aufruf über eine Heimnetz-Adresse? Schützt die Ersteinrichtung vor fremden Webseiten (DNS-Rebinding)."""
+    """Aufruf über eine Heimnetz-Adresse? Schützt vor fremden Webseiten (DNS-Rebinding). Ausnahmen: ALLOWED_HOSTS."""
     try:
         name = (urlsplit("//" + host).hostname or "").rstrip(".")
     except ValueError:
