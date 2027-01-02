@@ -30,6 +30,15 @@ header{display:flex;align-items:center;gap:var(--sp3);margin:0 0 var(--sp4)}
 header img{width:3.6rem;height:3.6rem;flex:none;border-radius:1rem;box-shadow:var(--lift)}
 .brand{min-width:0;flex:1}h1{font-size:clamp(1.45rem,2.4vw,1.85rem);font-weight:750;line-height:1.15;letter-spacing:-.03em;margin:0}
 header .sub{margin:.15rem 0 0;font-size:var(--fs2);line-height:1.35;color:var(--dim)}
+@media(max-width:40rem){
+header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:.75rem;row-gap:.2rem}
+header img{grid-column:1;grid-row:1}
+.brand{display:contents}
+.brand h1{grid-column:2;grid-row:1}
+#htools{grid-column:3;grid-row:1;margin-left:0}
+header .sub{grid-column:1/-1;grid-row:2;margin:.15rem 0 0}
+[data-view=login] header,[data-view=first] header,[data-view=locked] header{display:flex;flex-direction:column}
+[data-view=login] .brand,[data-view=first] .brand,[data-view=locked] .brand{display:block}}
 #htools{display:flex;align-items:center;gap:.45rem;margin-left:auto}
 #online{display:flex;flex-direction:column;align-items:flex-end;margin-right:.35rem;font-size:var(--fs1);color:var(--dim);line-height:1.25}
 #online b{color:var(--ok);font-size:var(--fs2)}
@@ -151,10 +160,11 @@ dl,dd{margin:0}dt{color:var(--dim)}
 #stats svg{width:1.15rem;height:1.15rem}
 #stats dd{font-size:clamp(1.55rem,4vw,2.05rem);font-weight:780;line-height:1.05;letter-spacing:-.03em}
 #stats dt{font-size:var(--fs2);line-height:1.3;margin:0;color:inherit;opacity:.82}
-#facts div,#gfacts div{display:flex;justify-content:space-between;gap:1rem;padding:.72rem 0;border-top:1px solid var(--line)}
-#facts div:first-child,#gfacts div:first-child{border-top:0;padding-top:0}
-#facts dt,#gfacts dt{hyphens:auto}#facts dd,#gfacts dd{flex:none;max-width:58%;text-align:right}
-#facts dd small,#gfacts dd small{display:block;margin-top:.1rem}
+#facts div,#gfacts div,#zfacts div{display:flex;justify-content:space-between;gap:1rem;padding:.72rem 0;border-top:1px solid var(--line)}
+#facts div:first-child,#gfacts div:first-child,#zfacts div:first-child{border-top:0;padding-top:0}
+#facts dt,#gfacts dt,#zfacts dt{hyphens:auto}#facts dd,#gfacts dd,#zfacts dd{flex:none;max-width:58%;text-align:right}
+#facts dd small,#gfacts dd small,#zfacts dd small{display:block;margin-top:.1rem}
+#facts:empty{display:none}#stats:has(+ #facts:empty){margin-bottom:0}
 #quota{margin-top:.4rem}#qbar{display:block;width:100%;height:.7rem;border:0;border-radius:99px;overflow:hidden;background:var(--well);appearance:none}
 #qbar::-webkit-progress-bar{background:var(--well)}#qbar::-webkit-progress-value{background:linear-gradient(90deg,#1f9a90,#7ddeb0)}#qbar::-moz-progress-bar{background:#1f9a90}
 #qtxt{margin:.4rem 0 0;font-size:var(--fs2);color:var(--dim)}
@@ -188,6 +198,7 @@ body[data-view=main]:has(#heroacts:not([hidden])){padding-bottom:calc(8.75rem + 
 </div>
 </header>
 <main id="inhalt">
+<noscript><p class="bad">Diese Seite braucht JavaScript.</p></noscript>
 <section id="locked" hidden><p class="bad" id="why" role="alert"></p></section>
 <form id="login" hidden><section><div class="f"><label for="lpw">Passwort</label><div class="pw"><input id="lpw" type="password" autocomplete="current-password" aria-describedby="lmsg lhint" required><button type="button" class="eye" id="eyel" aria-pressed="false">Anzeigen</button></div></div>
 <p id="lmsg" class="bad" role="alert"></p><p id="lhint"><small>Passwort vergessen: App in TrueNAS löschen und neu installieren. Die Dateien in Google Drive bleiben erhalten.</small></p><button>Anmelden</button></section></form>
@@ -222,7 +233,7 @@ body[data-view=main]:has(#heroacts:not([hidden])){padding-bottom:calc(8.75rem + 
 <div class="f"><label for="secret">und Client-Schlüssel</label><div class="pw"><input id="secret" type="password" autocomplete="off"><button type="button" class="eye" id="eyes" aria-pressed="false">Anzeigen</button></div></div></div></section>
 <section><h2>Schutz dieser Seite</h2><div class="body">
 <div class="f" id="oldl"><label for="old">Bisheriges Passwort</label><div class="pw"><input id="old" type="password" autocomplete="current-password" aria-describedby="oldh"><button type="button" class="eye" id="eyeo" aria-pressed="false">Anzeigen</button></div><small id="oldh">Nur nötig, wenn du das Passwort änderst</small></div>
-<div class="f"><label for="password" id="pwl">Passwort festlegen</label><div class="pw"><input id="password" type="password" autocomplete="new-password" aria-describedby="pwh pwlive"><button type="button" class="eye" id="eyep" aria-pressed="false">Anzeigen</button></div><small id="pwh">Mindestens 10 Zeichen</small><small id="pwlive"></small></div>
+<div class="f"><label for="password" id="pwl">Passwort festlegen</label><div class="pw"><input id="password" type="password" autocomplete="new-password" aria-describedby="pwh"><button type="button" class="eye" id="eyep" aria-pressed="false">Anzeigen</button></div><small id="pwh">Mindestens 10 Zeichen</small></div>
 <details id="tight"><summary>Dateizugriff einschränken (optional)</summary><p>Damit sie Immich selbst findet, darf die App alles unter /mnt lesen. Jetzt reicht weniger: Ersetze in TrueNAS über „Edit“ die Zeile, in der „/mnt:/host:ro“ steht, durch diese. Externe Bibliotheken brauchen je einen weiteren Eintrag.</p><p><code id="mounts"></code></p></details></div></section>
 <p id="msg" class="bad" role="alert"></p>
 <div class="savebar"><button id="save" disabled>Speichern und starten</button><button type="button" class="q" id="cancel">Abbrechen</button><button type="button" class="t x" id="unlink">Google-Konto trennen</button></div></form>
@@ -253,17 +264,18 @@ body[data-view=main]:has(#heroacts:not([hidden])){padding-bottom:calc(8.75rem + 
 <div class="actions heroacts" id="heroacts"><button id="sync">Jetzt synchronisieren</button><button class="q" id="toggle">Pausieren</button></div></div>
 <section id="shrink" class="warn" hidden><h2>Im neuen Immich-Backup fehlen viele Dateien</h2><p id="shrinkt"></p><p>Hast du sie selbst gelöscht, übernimm die neue Liste. In Google Drive bleibt alles erhalten. Falls nicht, prüfe zuerst Immich.</p><button id="accept" class="q">Neue Liste übernehmen</button></section>
 <section id="hints" class="warn" hidden><div id="hintl" role="status"></div><button id="ack2" class="q">Verstanden</button></section>
-<div class="dash"><div class="col"><section><h2>Sicherung</h2><dl id="stats"></dl><dl id="facts"></dl></section>
+<div class="dash"><div class="col"><section><h2>Sicherung</h2><dl id="stats"></dl><dl id="facts"></dl></section></div>
+<div class="col"><section><h2>Google Drive</h2><dl id="gfacts"></dl><div id="quota" hidden><progress id="qbar" max="100" value="0"></progress><p id="qtxt"></p></div></section>
+<section id="zuletzt"><h2>Zuletzt</h2><dl id="zfacts"></dl></section></div></div>
 <section id="failed" hidden><h2 id="fh" class="bad"></h2><p class="dim">Diese Dateien werden automatisch erneut versucht.</p><div id="errors" class="rows"></div></section>
-<section id="odd" hidden><h2 id="oddh"></h2><p class="dim">Diese Dateien sind gesichert, aber etwas ist auffällig.</p><div id="oddl" class="rows"></div></section></div>
-<div class="col"><section><h2>Google Drive</h2><dl id="gfacts"></dl><div id="quota" hidden><progress id="qbar" max="100" value="0"></progress><p id="qtxt"></p></div></section></div></div>
+<section id="odd" hidden><h2 id="oddh"></h2><p class="dim">Diese Dateien sind gesichert, aber etwas ist auffällig.</p><div id="oddl" class="rows"></div></section>
 <p id="foot">Version <span id="ver"></span></p></div>
 </main>
 <script>
 let key='';try{key=localStorage.getItem('key')||''}catch(e){}
 function keep(k){key=k;try{localStorage.setItem('key',k)}catch(e){}}
 const call=(a,b)=>fetch('api/'+a,{method:b?'POST':'GET',headers:{'X-App':'1','X-Key':key},body:b&&JSON.stringify(b)});
-const el=i=>document.getElementById(i),num=n=>n.toLocaleString('de-DE'),when=t=>t?new Date(t*1000).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}):'noch nie';
+const el=i=>document.getElementById(i),num=n=>n.toLocaleString('de-DE'),when=t=>t&&isFinite(+t)?new Date(t*1000).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}):'noch nie';
 const gb=n=>num(Math.round(n/1e8)/10)+' GB';
 const DEAD='Die App antwortet nicht.';
 let editing=false,cfg={},configured=false;
@@ -271,12 +283,12 @@ const L=[['{typ}/{jahr}/{monat}-{monatsname}','Fotos und Videos, Jahr, Monat'],[
 function show(id){document.body.dataset.view=id;for(const x of ['login','first','setup','main','locked'])el(x).hidden=x!==id;el('htools').hidden=id!=='main'}
 const say=(id,t)=>{if(el(id).textContent!==t)el(id).textContent=t};
 const drawn={};
-function draw(id,data,make){const k=JSON.stringify(data);if(drawn[id]===k)return;drawn[id]=k;el(id).replaceChildren(...data.map(make))}
+function draw(id,data,make,tick){const k=JSON.stringify(data)+(tick?'|'+Math.floor(Date.now()/3e4):'');if(drawn[id]===k)return;drawn[id]=k;el(id).replaceChildren(...data.map(make))}
 const tag=(name,t)=>Object.assign(document.createElement(name),{textContent:t});
-function ago(t){if(!t)return'noch nie';const s=Math.max(0,Math.round(Date.now()/1000-t));if(s<45)return'gerade eben';if(s<3600)return'vor '+Math.max(1,Math.round(s/60))+' Min.';if(s<86400)return'vor '+Math.max(1,Math.round(s/3600))+' Std.';return'vor '+Math.max(1,Math.round(s/86400))+' Tg.'}
+function ago(t){if(!t||!isFinite(+t))return'';const now=Date.now()/1000;if(!isFinite(now))return'';const s=Math.max(0,Math.round(now-t));if(s<45)return'gerade eben';const m=Math.round(s/60);if(m<60)return'vor '+Math.max(1,m)+' Min.';const h=Math.round(s/3600);if(h<24)return'vor '+Math.max(1,h)+' Std.';const d=Math.max(1,Math.round(s/86400));return d===1?'vor 1 Tag':'vor '+d+' Tagen'}
 const pair=([a,b])=>{const x=document.createElement('div');x.append(tag('dt',a),tag('dd',b));return x};
 function fact(row){const x=document.createElement('div'),dd=document.createElement('dd');x.append(tag('dt',row[0]));
-if(row[2]){dd.append(tag('span',ago(row[2])),tag('small',when(row[2])));dd.title=when(row[2])}else dd.textContent=row[1];x.append(dd);return x}
+if(row[2]){const abs=when(row[2]),rel=ago(row[2]);if(rel){dd.append(tag('span',rel),tag('small',abs))}else dd.textContent=abs;dd.title=abs}else dd.textContent=row[1];x.append(dd);return x}
 function icon(d){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('fill','currentColor');p.setAttribute('d',d);s.append(p);return s}
 function stat(row){const x=document.createElement('div');x.dataset.k=row[2];x.append(icon(row[3]),tag('dd',row[1]),tag('dt',row[0]));return x}
 function state(kind,t){el('herowrap').dataset.state=el('hero').dataset.state=kind;say('state',t)}
@@ -289,7 +301,7 @@ const v={typ:'Fotos',jahr:'2026',monat:'03',monatsname:'März',tag:'05',benutzer
 const path='Immich Backup/'+el('layout').value.replace(/\{(\w+)\}/g,(a,k)=>v[k]||a)+'/'+(el('prefix').checked?'2026-03-05_14-30-00_':'')+'IMG_1234.jpg';
 el('example').replaceChildren(...path.split('/').filter(Boolean).map(t=>tag('span',t)));for(const c of el('example').children)c.className='chip'}
 el('preset').onchange=el('layout').oninput=el('prefix').onchange=preview;
-function livepw(){const n=el('password').value.length;el('pwlive').textContent=!n&&configured?'':n>=10?'Mindestens 10 Zeichen: erfüllt.':n?n+' von 10 Zeichen.':'mind. 10 Zeichen';ready()}
+function livepw(){const n=el('password').value.length;el('pwh').textContent=configured?(!n?'Mindestens 10 Zeichen. Leer lassen, wenn es bleiben soll.':n>=10?'Mindestens 10 Zeichen: erfüllt.':n+' von 10 Zeichen.'):(!n?'Mindestens 10 Zeichen':n>=10?'Mindestens 10 Zeichen: erfüllt.':n+' von 10 Zeichen.');ready()}
 function ready(){if(el('setup').hidden)return;const pw=el('password').value,src=el('source').value&&!el('source').disabled;
 const pwOk=configured?!pw||pw.length>=10:pw.length>=10;
 const cidOk=el('cid').value.trim().endsWith('.apps.googleusercontent.com');
@@ -353,7 +365,7 @@ const busy=d.connected&&!d.paused&&d.current;
 state(...!d.connected?['off','Nicht verbunden']:d.paused?['pause','Pausiert']:d.problem?['bad','Angehalten']:busy?['sync','Wird gesichert']:d.total&&d.done===d.total&&!d.moving?['ok','Alles ist gesichert']:['wait','Wartet']);
 const cur=busy&&frames<8?frames:-1;if(cur<0)el('glow').setAttribute('hidden','');else el('glow').removeAttribute('hidden');if(cur>=0){const i=cur%4;el('glow').setAttribute('transform','translate('+((cur>=4?200:0)+i*50)+' '+(i%2?4:12)+') skewY('+(i%2?8:-8)+')')}
 say('now',busy||'');el('now').title=busy||'';say('rate',busy&&d.speed?num(Math.round(d.speed/1e5)/10)+' MB/s':'');
-say('olast',d.last?'Letzter Upload '+ago(d.last):'Noch kein Upload');
+say('olast',d.last?'Letzter Upload '+(ago(d.last)||when(d.last)):'Noch kein Upload');el('olast').title=d.last?when(d.last):'';
 if(actErr&&Date.now()-actAt>12e3&&(d.connected||d.login||actErr===DEAD))actErr='';
 say('problem',actErr||d.problem);
 el('hints').hidden=!d.hints.length;el('ack2').hidden=!d.rescued;list('hintl',d.hints);
@@ -364,12 +376,13 @@ const f=[];
 if(d.skipped)f.push(['Übersprungen (im Foto enthalten)',num(d.skipped)]);
 if(d.left)f.push(['Papierkorb und gesperrter Ordner (nicht gesichert)',num(d.left)]);
 if(d.checked<d.done)f.push(['Mit dem Original verglichen',num(d.checked)+' von '+num(d.done)]);
-f.push(['Letzter Upload',when(d.last),d.last],['Stand der Dateiliste',when(d.dump),d.dump]);
 if(d.moving)f.push(['Werden umsortiert',num(d.moving)]);
-if(d.cfg.dbcopy)f.push(['Datenbank gesichert',when(d.dbcopy),d.dbcopy]);
-draw('facts',f,fact);
-const g=[];if(d.connected&&d.email)g.push(['Google-Konto',d.email]);
+draw('facts',f,fact,true);
+const g=[];if(d.connected&&d.email)g.push(['Google-Konto',d.email]);else g.push(['Google-Konto','Noch nicht verbunden']);
 draw('gfacts',g,pair);
+const z=[['Letzter Upload',when(d.last),d.last],['Stand der Dateiliste',when(d.dump),d.dump]];
+if(d.cfg.dbcopy)z.push(['Datenbank gesichert',when(d.dbcopy),d.dbcopy]);
+draw('zfacts',z,fact,true);
 const q=d.quota&&d.quota.limit;el('quota').hidden=!q;if(q){el('qbar').value=Math.min(100,(+d.quota.usage)/(+d.quota.limit)*100);say('qtxt',gb(+d.quota.usage)+' von '+gb(+d.quota.limit)+' belegt')}
 say('ver',d.version);
 say('toggle',d.paused?'Fortsetzen':'Pausieren');el('toggle').hidden=el('sync').hidden=el('heroacts').hidden=!d.connected;el('herowrap').hidden=!d.connected&&!d.total;el('toggle').className=d.paused?'':'q';el('sync').className=d.paused?'q':'';
