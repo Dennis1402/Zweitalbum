@@ -1,33 +1,40 @@
 <!doctype html>
 <html lang="de">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Datenschutz – Zweitalbum</title>
 <link rel="icon" href="app/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="app/icon.png">
-<style>
-:root{color-scheme:light dark;--bg:#eef3f2;--card:#fff;--fg:#0b2e37;--dim:#4a656c;--line:#dbe5e3;--link:#0b6664}
-@media(prefers-color-scheme:dark){:root{--bg:#07191f;--card:#0e262e;--fg:#e6f1ef;--dim:#9db8bb;--line:#1f3c45;--link:#93d9cc}}
-body{background:var(--bg);color:var(--fg);font:17px/1.6 system-ui,sans-serif;max-width:38rem;margin:auto;padding:1.5rem}
-a{color:var(--link)}h1{font-size:1.7rem;line-height:1.2;letter-spacing:-.02em;margin:0 0 .8rem;hyphens:auto}h2{font-size:1.15rem;margin:1.2rem 0 .3rem}
-main{background:var(--card);border:1px solid var(--line);border-radius:1.1rem;padding:1.25rem 1.35rem}
-p{margin:.55rem 0}
-</style>
+<meta name="theme-color" content="#e7f1ee" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#061014" media="(prefers-color-scheme:dark)">
+<link rel="stylesheet" href="site.css">
+<div class="wrap">
+<header class="brand">
+  <img src="app/icon.svg" alt="" width="60" height="60">
+  <div>
+    <h1>Datenschutzerklärung</h1>
+    <p class="kicker">Zweitalbum</p>
+  </div>
+</header>
 <main>
-<h1>Datenschutzerklärung</h1>
-<p>Zweitalbum läuft auf einem privaten Server und wird nur vom Betreiber selbst genutzt.</p>
-<h2>Zugriff auf Google-Daten</h2>
-<p>Die App verwendet die Berechtigung „drive.file“. Sie kann damit in Google Drive nur Dateien und Ordner sehen und ändern, die sie selbst angelegt hat oder die ausdrücklich für sie freigegeben wurden. Außerdem liest sie die E-Mail-Adresse und Kennung des verbundenen Kontos und den belegten Speicherplatz, um beides anzuzeigen und Kontowechsel zu erkennen.</p>
-<h2>Verwendung und Speicherung</h2>
-<p>Die Daten dienen nur dazu, Fotos und Videos, auf Wunsch auch die Immich-Datenbank, in Google Drive zu sichern. Die Immich-Datenbank enthält auch Namen, E-Mail-Adressen und Passwort-Hashes der Immich-Benutzer.</p>
-<p>Auf dem privaten Server speichert die App: E-Mail-Adresse und Kennung des Google-Kontos, die Zugangsschlüssel für Google, das Passwort der Weboberfläche als Hash sowie Namen, Pfade, Aufnahmedaten, Prüfsummen und Drive-Kennungen der gesicherten Dateien. An jede Datei in Google Drive hängt sie deren Kennung aus Immich.</p>
-<p>Im Browser speichert sie ein Cookie und einen Schlüssel für die Anmeldung, die nach 30 Tagen ungültig werden. Beides dient keinem anderen Zweck.</p>
-<h2>Löschung</h2>
-<p>Wird eine Datei in Immich gelöscht, bleibt ihre Kopie in Google Drive, bis der Betreiber sie dort löscht. Beim Trennen des Google-Kontos löscht die App dessen Zugangsschlüssel und E-Mail-Adresse. Alle übrigen Daten verschwinden, wenn die App samt Speicher in TrueNAS gelöscht wird.</p>
-<h2>Weitergabe</h2>
-<p>Außer an Google Drive selbst werden keine Daten weitergegeben, verkauft oder für Werbung genutzt. Die App sendet keine Statistiken oder Fehlerberichte. Die Übertragung erfolgt nur zwischen dem privaten Server und Google.</p>
-<h2>Zugriff beenden</h2>
-<p>Der Zugriff lässt sich jederzeit in der App oder im <a href="https://myaccount.google.com/connections">Google-Konto</a> widerrufen.</p>
-<p><a href="index.html">Zur Startseite</a></p>
+  <p>Zweitalbum läuft auf einem privaten Server und wird nur vom Betreiber selbst genutzt.</p>
+  <h2>Zugriff auf Google-Daten</h2>
+  <p>Die App verwendet die Berechtigung „drive.file“. Sie kann damit in Google Drive nur Dateien und Ordner sehen und ändern, die sie selbst angelegt hat oder die ausdrücklich für sie freigegeben wurden. Außerdem liest sie die E-Mail-Adresse und Kennung des verbundenen Kontos und den belegten Speicherplatz, um beides anzuzeigen und Kontowechsel zu erkennen.</p>
+  <h2>Verwendung und Speicherung</h2>
+  <p>Die Daten dienen nur dazu, Fotos und Videos, auf Wunsch auch die Immich-Datenbank, in Google Drive zu sichern. Die Immich-Datenbank enthält auch Namen, E-Mail-Adressen und Passwort-Hashes der Immich-Benutzer.</p>
+  <p>Auf dem privaten Server speichert die App: E-Mail-Adresse und Kennung des Google-Kontos, die Zugangsschlüssel für Google, das Passwort der Weboberfläche als Hash sowie Namen, Pfade, Aufnahmedaten, Prüfsummen und Drive-Kennungen der gesicherten Dateien. An jede Datei in Google Drive hängt sie deren Kennung aus Immich.</p>
+  <p>Im Browser speichert sie ein Cookie und einen Schlüssel für die Anmeldung, die nach 30 Tagen ungültig werden. Beides dient keinem anderen Zweck.</p>
+  <h2>Löschung</h2>
+  <p>Wird eine Datei in Immich gelöscht, bleibt ihre Kopie in Google Drive, bis der Betreiber sie dort löscht. Beim Trennen des Google-Kontos löscht die App dessen Zugangsschlüssel und E-Mail-Adresse. Alle übrigen Daten verschwinden, wenn die App samt Speicher in TrueNAS gelöscht wird.</p>
+  <h2>Weitergabe</h2>
+  <p>Außer an Google Drive selbst werden keine Daten weitergegeben, verkauft oder für Werbung genutzt. Die App sendet keine Statistiken oder Fehlerberichte. Die Übertragung erfolgt nur zwischen dem privaten Server und Google.</p>
+  <h2>Zugriff beenden</h2>
+  <p>Der Zugriff lässt sich jederzeit in der App oder im <a href="https://myaccount.google.com/connections">Google-Konto</a> widerrufen.</p>
+  <p><a class="cta" href="index.html">Zur Startseite</a></p>
 </main>
+<footer>
+  <a href="https://github.com/Dennis1402/Zweitalbum">GitHub</a>
+  <a href="index.html">Startseite</a>
+</footer>
+</div>
 </html>
