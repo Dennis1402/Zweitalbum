@@ -1,24 +1,39 @@
 <!doctype html>
 <html lang="de">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Zweitalbum</title>
 <link rel="icon" href="app/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="app/icon.png">
-<style>
-:root{color-scheme:light dark;--bg:#eef3f2;--card:#fff;--fg:#0b2e37;--dim:#4a656c;--line:#dbe5e3;--link:#0b6664}
-@media(prefers-color-scheme:dark){:root{--bg:#07191f;--card:#0e262e;--fg:#e6f1ef;--dim:#9db8bb;--line:#1f3c45;--link:#93d9cc}}
-body{background:var(--bg);color:var(--fg);font:17px/1.6 system-ui,sans-serif;max-width:38rem;margin:auto;padding:1.5rem}
-a{color:var(--link)}h1{font-size:1.7rem;line-height:1.2;letter-spacing:-.02em;margin:.2rem 0}
-img{display:block;margin:0 0 1rem}main{background:var(--card);border:1px solid var(--line);border-radius:1.1rem;padding:1.25rem 1.35rem}
-p{margin:.6rem 0} .dim{color:var(--dim)}
-</style>
+<meta name="theme-color" content="#efeae1" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#081418" media="(prefers-color-scheme:dark)">
+<link rel="stylesheet" href="site.css">
+<header class="brand">
+  <img src="app/icon.svg" alt="" width="56" height="56">
+  <div>
+    <h1>Zweitalbum</h1>
+    <p class="kicker">Privates Werkzeug für Immich und Google Drive</p>
+  </div>
+</header>
 <main>
-<img src="app/icon.svg" alt="" width="72" height="72">
-<h1>Zweitalbum</h1>
-<p class="dim">Privates Werkzeug für Immich und Google Drive</p>
-<p>Zweitalbum läuft auf meinem eigenen Server und sichert meine Fotos und Videos aus Immich in mein Google Drive.</p>
-<p>Es ist kein öffentliches Angebot und nur für mich selbst gedacht.</p>
-<p><a href="datenschutz.html">Datenschutzerklärung</a></p>
+  <svg class="album" viewBox="0 0 400 78" aria-hidden="true">
+    <defs>
+      <linearGradient id="cover" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a6d78"/><stop offset="1" stop-color="#0b3d48"/></linearGradient>
+    </defs>
+    <rect x="0" y="8" width="400" height="64" rx="14" fill="url(#cover)"/>
+    <g transform="translate(16 14)">
+      <g transform="skewY(-8)"><rect width="44" height="52" rx="3" fill="#2bb3a8"/><rect x="5" y="8" width="34" height="34" rx="2" fill="#f3fbf9"/><rect x="8" y="11" width="28" height="24" fill="#bfe8e0"/><circle cx="29" cy="17" r="3" fill="#ff9a45"/><path d="M8 35V30l8-9 6 7 4-4 10 7v4z" fill="#0d5160"/></g>
+      <g transform="translate(46 6) skewY(8)"><rect width="44" height="52" rx="3" fill="#1a8f88"/><rect x="5" y="8" width="34" height="34" rx="2" fill="#f3fbf9"/><rect x="8" y="11" width="28" height="24" fill="#ffd9ae"/><circle cx="19" cy="25" r="5" fill="#ff9a45"/><path d="M8 27h28v8H8z" fill="#1a7f86"/></g>
+      <g transform="translate(92) skewY(-8)"><rect width="44" height="52" rx="3" fill="#2bb3a8"/><rect x="5" y="8" width="34" height="34" rx="2" fill="#f3fbf9"/><rect x="8" y="11" width="28" height="24" fill="#bfe8e0"/><path d="M8 35v-6q10-7 28-2v8z" fill="#1a7f86"/><path d="M25 16l5 13h-10z" fill="#0d5160"/></g>
+      <g transform="translate(138 6) skewY(8)"><rect width="44" height="52" rx="3" fill="#1a8f88"/><rect x="5" y="8" width="34" height="34" rx="2" fill="#f3fbf9"/><rect x="8" y="11" width="28" height="24" fill="#ffd9ae"/><path d="M8 35v-4l13-15 15 17v2z" fill="#0d5160"/></g>
+      <g transform="translate(184) skewY(-8)"><rect width="44" height="52" rx="3" fill="#145464"/><rect x="5" y="8" width="34" height="34" rx="2" fill="#0c4252"/></g>
+      <g transform="translate(230 6) skewY(8)"><rect width="44" height="52" rx="3" fill="#145464"/><rect x="5" y="8" width="34" height="34" rx="2" fill="#0c4252"/></g>
+      <g transform="translate(276) skewY(-8)"><rect width="44" height="52" rx="3" fill="#145464"/><rect x="5" y="8" width="34" height="34" rx="2" fill="#0c4252"/></g>
+      <g transform="translate(322 6) skewY(8)"><rect width="44" height="52" rx="3" fill="#145464"/><rect x="5" y="8" width="34" height="34" rx="2" fill="#0c4252"/></g>
+    </g>
+  </svg>
+  <p>Zweitalbum läuft auf meinem eigenen Server und sichert meine Fotos und Videos aus Immich in mein Google Drive.</p>
+  <p>Es ist kein öffentliches Angebot und nur für mich selbst gedacht.</p>
+  <p class="nav"><a href="datenschutz.html">Datenschutzerklärung</a></p>
 </main>
 </html>
